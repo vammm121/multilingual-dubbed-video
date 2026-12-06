@@ -30,6 +30,7 @@ const SERVICE_META: Record<CloudServiceId, { label: string; keyHint: string; use
   openai: { label: 'OpenAI (ChatGPT)', keyHint: 'svc.openai-hint', usedFor: 'settings.cloud.openai-uses' },
   anthropic: { label: 'Anthropic (Claude)', keyHint: 'svc.anthropic-hint', usedFor: 'settings.cloud.anthropic-uses' },
   gemini: { label: 'Google Gemini', keyHint: 'svc.gemini-hint', usedFor: 'settings.cloud.gemini-uses' },
+  assemblyai: { label: 'AssemblyAI', keyHint: 'svc.assemblyai-hint', usedFor: 'settings.cloud.assemblyai-uses' },
 };
 
 /**
@@ -55,7 +56,7 @@ export class CloudSectionComponent {
   private readonly confirmSvc = inject(ConfirmService);
 
   protected readonly serviceMeta = SERVICE_META;
-  protected readonly services: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini'];
+  protected readonly services: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini', 'assemblyai'];
 
   // Per-service key editing state.
   protected readonly keyInputs = signal<Partial<Record<CloudServiceId, string>>>({});

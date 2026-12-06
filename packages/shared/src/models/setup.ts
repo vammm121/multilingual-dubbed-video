@@ -160,10 +160,10 @@ export type SetupEvent =
  * Cloud AI services VideoDubber can call directly (per-phase, opt-in).
  * Each maps to one stored API key; providers reference the service they need.
  */
-export type CloudServiceId = 'openai' | 'anthropic' | 'gemini';
+export type CloudServiceId = 'openai' | 'anthropic' | 'gemini' | 'assemblyai';
 
 /** All cloud service ids (for iteration in UIs and stores). */
-export const ALL_CLOUD_SERVICES: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini'];
+export const ALL_CLOUD_SERVICES: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini', 'assemblyai'];
 
 /**
  * How VideoDubber reaches Claude: with an Anthropic API key, or with the

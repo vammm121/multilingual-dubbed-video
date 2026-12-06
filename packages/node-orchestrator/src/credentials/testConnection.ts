@@ -46,6 +46,11 @@ function testRequest(service: CloudServiceId, apiKey: string, baseUrl?: string):
         url: `${(baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/$/, '')}/models`,
         headers: { Authorization: `Bearer ${apiKey}` },
       };
+    case 'assemblyai':
+      return {
+        url: `${(baseUrl ?? 'https://api.assemblyai.com').replace(/\/$/, '')}/v2/transcript?limit=1`,
+        headers: { Authorization: apiKey },
+      };
   }
 }
 

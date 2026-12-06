@@ -47,6 +47,7 @@ per project in the new-project wizard — and changed again at any time.
 | STT | `faster-whisper` | faster-whisper (CTranslate2, int8/CUDA), worker `:5101` | local | — |
 | STT | `whisper-cpp` | whisper.cpp server (CUDA, Windows) — accelerated Whisper | local | engine pack + model pack |
 | STT | `openai-stt` | OpenAI `whisper-1` transcription API | cloud | OpenAI key |
+| STT | `assemblyai-stt` | AssemblyAI pre-recorded transcription API with utterance/word timestamps | cloud | AssemblyAI key |
 | Translation | `argos` | Argos Translate (offline neural MT), worker `:5102` | local | — |
 | Translation | `ollama` | Local LLM via Ollama (default `translategemma:4b`) | local | Ollama daemon |
 | Translation | `llama-cpp` | Local LLM via bundled `llama-server` (TranslateGemma) | local | runtime + model pack |
@@ -199,7 +200,8 @@ Add keys in **Settings → Cloud API keys**. Storage rules:
   returned by the API — `GET /credentials` only ever shows a masked form
   (`sk-…h1Q4`).
 - Environment variables work as a read-only fallback for development:
-  `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`.
+  `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`/`GOOGLE_API_KEY`, and
+  `ASSEMBLYAI_API_KEY`.
 - Each service row has a **Test** button (`POST /credentials/test`) that makes the
   cheapest authenticated call (model listing) to verify the key. Claude through
   Mother Claude sends one tiny real message instead ([why](#claude-through-mother-claude)).

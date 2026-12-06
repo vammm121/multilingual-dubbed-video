@@ -35,6 +35,7 @@ export { FasterWhisperProvider } from './providers/stt/fasterWhisperProvider.js'
 export { ArgosTranslationProvider } from './providers/translation/argosProvider.js';
 export { LocalTtsProvider } from './providers/tts/localTtsProvider.js';
 export { OpenAiSttProvider } from './providers/stt/openaiSttProvider.js';
+export { AssemblyAiSttProvider, mapAssemblyAiSegments } from './providers/stt/assemblyAiSttProvider.js';
 export { LlmTranslationProvider } from './providers/translation/llmTranslationProvider.js';
 export { OpenAiTtsProvider } from './providers/tts/openaiTtsProvider.js';
 export { WhisperCppProvider } from './providers/stt/whisperCppProvider.js';

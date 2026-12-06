@@ -22,6 +22,7 @@ export const SERVICE_LABELS: Record<CloudServiceId, string> = {
   openai: 'OpenAI',
   anthropic: 'Anthropic (Claude)',
   gemini: 'Google Gemini',
+  assemblyai: 'AssemblyAI',
 };
 
 /** Resolve credentials or throw the structured "key missing" error. */

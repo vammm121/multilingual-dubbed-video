@@ -7,7 +7,7 @@
  *   - The file is written atomically and chmod'ed 0600 (owner read/write) on
  *     POSIX systems.
  *   - Environment variables (OPENAI_API_KEY, ANTHROPIC_API_KEY,
- *     GEMINI_API_KEY/GOOGLE_API_KEY) act as a read-only fallback so developers
+ *     GEMINI_API_KEY/GOOGLE_API_KEY, ASSEMBLYAI_API_KEY) act as a read-only fallback so developers
  *     and CI can configure services without touching the store.
  *   - Keys are never logged; callers must not put them in error messages.
  */
@@ -97,6 +97,7 @@ const ENV_KEYS: Record<CloudServiceId, string[]> = {
   openai: ['OPENAI_API_KEY'],
   anthropic: ['ANTHROPIC_API_KEY'],
   gemini: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
+  assemblyai: ['ASSEMBLYAI_API_KEY'],
 };
 
 /** Mask an API key for display: keep a short prefix + the last 4 chars. */

@@ -173,7 +173,7 @@ const MAX_BATCH_CHARS = envIntDefault('CLOUD_LLM_MAX_PROMPT_CHARS', 8000);
 
 /** Per-service chat defaults (model overridable via stored credentials). */
 const SERVICE_DEFAULTS: Record<
-  CloudServiceId,
+  Exclude<CloudServiceId, 'assemblyai'>,
   { baseUrl: string; model: string; dialect: 'openai' | 'anthropic' }
 > = {
   openai: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', dialect: 'openai' },
@@ -638,7 +638,7 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
   readonly id: string;
   readonly displayName: string;
   readonly isLocal = false;
-  readonly credentialService: CloudServiceId;
+  readonly credentialService: Exclude<CloudServiceId, 'assemblyai'>;
   /** Instruction-following + context-capable → can run the refine pass. */
   readonly supportsRefinement = true;
   /**
@@ -649,7 +649,7 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
   readonly contextTokens = 100_000;
 
   constructor(
-    service: CloudServiceId,
+    service: Exclude<CloudServiceId, 'assemblyai'>,
     private readonly credentials: CredentialsStore,
     private readonly timeoutMs: number,
     private readonly postJson: PostJsonFn = cloudPostJson,

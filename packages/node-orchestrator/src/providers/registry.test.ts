@@ -31,7 +31,7 @@ describe('createDefaultRegistry', () => {
 
     // Third-party cloud services the user opts into + pays for are offered too,
     // and are correctly flagged non-local (key-gated, never a default).
-    for (const cloud of ['openai-stt', 'openai-translate', 'anthropic-translate', 'gemini-translate', 'openai-tts']) {
+    for (const cloud of ['openai-stt', 'assemblyai-stt', 'openai-translate', 'anthropic-translate', 'gemini-translate', 'openai-tts']) {
       expect(ids).toContain(cloud);
       expect(all.find((p) => p.id === cloud)?.isLocal).toBe(false);
     }

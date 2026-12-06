@@ -33,6 +33,7 @@ import type {
 } from './types.js';
 import { FasterWhisperProvider } from './stt/fasterWhisperProvider.js';
 import { OpenAiSttProvider } from './stt/openaiSttProvider.js';
+import { AssemblyAiSttProvider } from './stt/assemblyAiSttProvider.js';
 import { WhisperCppProvider } from './stt/whisperCppProvider.js';
 import { ArgosTranslationProvider } from './translation/argosProvider.js';
 import { LibreTranslateProvider } from './translation/libreTranslateProvider.js';
@@ -208,6 +209,7 @@ export function createDefaultRegistry(
   // resolve lazily per call, so an unconfigured provider costs nothing until a
   // project selects it.
   registry.registerStt(new OpenAiSttProvider(credentials, timeout));
+  registry.registerStt(new AssemblyAiSttProvider(credentials, timeout));
   registry.registerTranslation(new LlmTranslationProvider('openai', credentials, timeout));
   registry.registerTranslation(new LlmTranslationProvider('anthropic', credentials, timeout));
   registry.registerTranslation(new LlmTranslationProvider('gemini', credentials, timeout));

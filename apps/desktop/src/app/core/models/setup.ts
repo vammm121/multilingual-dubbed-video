@@ -137,7 +137,7 @@ export type UpdatePreferencesChange = Partial<Omit<UpdatePreferences, 'concurren
 // ---------------------------------------------------------------------------
 
 /** Cloud AI services the app can call directly (per-phase, opt-in). */
-export type CloudServiceId = 'openai' | 'anthropic' | 'gemini';
+export type CloudServiceId = 'openai' | 'anthropic' | 'gemini' | 'assemblyai';
 
 /** How Claude is reached: the Anthropic API key, or the user's Claude plan through Mother Claude. */
 export type ClaudeConnection = 'api-key' | 'mother-claude';

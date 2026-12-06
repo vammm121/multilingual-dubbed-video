@@ -1018,9 +1018,11 @@
       "openai": "OpenAI (ChatGPT)",
       "anthropic": "Anthropic (Claude)",
       "gemini": "Google Gemini",
+      "assemblyai": "AssemblyAI",
       "openai-uses": "Used for cloud speech-to-text, translation and voices, and to cut long videos into a series.",
       "anthropic-uses": "Used to translate and review with Claude, and to cut long videos into a series.",
       "gemini-uses": "Used to translate with Gemini, and to cut long videos into a series.",
+      "assemblyai-uses": "Used for cloud speech-to-text with timestamped segments.",
       "where-used": "Choose the cloud engine for each step on its own page, in",
       "mc-advanced": "Advanced: Mother Claude's address and key",
       "save-title": "Type or paste a key first",
@@ -1974,7 +1976,8 @@
   "svc": {
     "openai-hint": "sk-…  — used by cloud STT, translation and TTS",
     "anthropic-hint": "sk-ant-…  — used by cloud translation",
-    "gemini-hint": "AIza…  — used by cloud translation"
+    "gemini-hint": "AIza…  — used by cloud translation",
+    "assemblyai-hint": "AssemblyAI API key — used by cloud STT"
   },
   "whisper": {
     "tiny": "Tiny — fastest, lowest accuracy (~75 MB)",

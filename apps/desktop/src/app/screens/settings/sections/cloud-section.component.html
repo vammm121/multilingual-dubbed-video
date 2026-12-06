@@ -15,6 +15,9 @@
 <div class="card stack" id="key-gemini">
   <ng-container [ngTemplateOutlet]="service" [ngTemplateOutletContext]="{ $implicit: 'gemini' }" />
 </div>
+<div class="card stack" id="key-assemblyai">
+  <ng-container [ngTemplateOutlet]="service" [ngTemplateOutletContext]="{ $implicit: 'assemblyai' }" />
+</div>
 
 <ng-template #service let-svc>
   <div class="stack-sm">

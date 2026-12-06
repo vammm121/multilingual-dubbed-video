@@ -1018,9 +1018,11 @@
       "openai": "OpenAI (ChatGPT)",
       "anthropic": "Anthropic (Claude)",
       "gemini": "Google Gemini",
+      "assemblyai": "AssemblyAI",
       "openai-uses": "Dùng cho nhận dạng giọng nói, dịch và giọng đọc trên đám mây, và để chia video dài thành nhiều phần.",
-      "anthropic-uses": "Dùng để dịch và rà soát bằng Claude, và để chia video dài thành nhiều phần.",
+      "anthropic-uses": "Dùng để dịch và kiểm tra bằng Claude, và để chia video dài thành nhiều phần.",
       "gemini-uses": "Dùng để dịch bằng Gemini, và để chia video dài thành nhiều phần.",
+      "assemblyai-uses": "Dùng cho nhận dạng giọng nói trên đám mây với các đoạn có mốc thời gian.",
       "where-used": "Chọn engine đám mây cho từng bước ở trang riêng của bước đó, trong mục",
       "mc-advanced": "Nâng cao: địa chỉ và khoá của Mother Claude",
       "save-title": "Hãy nhập hoặc dán khoá trước",
@@ -1974,7 +1976,8 @@
   "svc": {
     "openai-hint": "sk-…  — dùng cho STT, dịch và TTS trên đám mây",
     "anthropic-hint": "sk-ant-…  — dùng cho dịch trên đám mây",
-    "gemini-hint": "AIza…  — dùng cho dịch trên đám mây"
+    "gemini-hint": "AIza…  — dùng cho dịch trên đám mây",
+    "assemblyai-hint": "Khóa API AssemblyAI — dùng cho STT trên đám mây"
   },
   "whisper": {
     "tiny": "Tiny — nhanh nhất, độ chính xác thấp nhất (~75 MB)",
