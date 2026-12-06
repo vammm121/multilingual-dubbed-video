@@ -48,4 +48,35 @@ describe('mapAssemblyAiSegments', () => {
       }),
     ).toMatchObject([{ sourceText: 'Hello world', startMs: 0, endMs: 1200 }]);
   });
+
+  it('splits a long single-speaker utterance into timed subtitle-sized segments', () => {
+    const words = Array.from({ length: 30 }, (_, index) => ({
+      text: `word${index + 1}${index === 13 || index === 27 ? '.' : ''}`,
+      start: index * 500,
+      end: index * 500 + 350,
+    }));
+    const result = mapAssemblyAiSegments({
+      utterances: [
+        { text: words.map((word) => word.text).join(' '), start: 0, end: 14_850, words },
+      ],
+    });
+
+    expect(result.length).toBeGreaterThan(2);
+    expect(result.map((segment) => segment.sourceText)).toEqual([
+      words
+        .slice(0, 14)
+        .map((word) => word.text)
+        .join(' '),
+      words
+        .slice(14, 28)
+        .map((word) => word.text)
+        .join(' '),
+      words
+        .slice(28)
+        .map((word) => word.text)
+        .join(' '),
+    ]);
+    expect(result[0]).toMatchObject({ startMs: 0, endMs: 6_850 });
+    expect(result.at(-1)).toMatchObject({ startMs: 14_000, endMs: 14_850 });
+  });
 });

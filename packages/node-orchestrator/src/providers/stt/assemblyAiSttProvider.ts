@@ -22,6 +22,9 @@ import { cloudFetch, requireCredential } from '../cloud/cloudHttp.js';
 const DEFAULT_BASE_URL = 'https://api.assemblyai.com';
 const POLL_INTERVAL_MS = 3_000;
 const MAX_POLLS = 1_200;
+const MAX_SEGMENT_WORDS = 14;
+const MAX_SEGMENT_DURATION_MS = 7_000;
+const MAX_SEGMENT_CHARS = 100;
 
 interface AssemblyAiWord {
   text?: string;
@@ -64,6 +67,46 @@ function toWords(words: AssemblyAiWord[] | undefined): TranscriptWord[] | undefi
   return mapped.length > 0 ? mapped : undefined;
 }
 
+function splitUtterance(utterance: AssemblyAiUtterance): AssemblyAiUtterance[] {
+  const words = toWords(utterance.words);
+  if (!words || words.length === 0) return [utterance];
+
+  const pieces: AssemblyAiUtterance[] = [];
+  let current: TranscriptWord[] = [];
+  const flush = (): void => {
+    if (current.length === 0) return;
+    pieces.push({
+      text: current.map((word) => word.word).join(' '),
+      start: current[0]!.startMs,
+      end: current.at(-1)!.endMs,
+      ...(utterance.speaker ? { speaker: utterance.speaker } : {}),
+      ...(typeof utterance.confidence === 'number' ? { confidence: utterance.confidence } : {}),
+      words: current.map((word) => ({
+        text: word.word,
+        start: word.startMs,
+        end: word.endMs,
+        ...(typeof word.confidence === 'number' ? { confidence: word.confidence } : {}),
+      })),
+    });
+    current = [];
+  };
+
+  for (const word of words) {
+    const previous = current.at(-1);
+    current.push(word);
+    const text = current.map((item) => item.word).join(' ');
+    const sentenceEnd = /[.!?。！？…]["'”’)]*$/.test(word.word);
+    const longPause = previous !== undefined && word.startMs - previous.endMs >= 700;
+    const tooLong =
+      current.length >= MAX_SEGMENT_WORDS ||
+      word.endMs - current[0]!.startMs >= MAX_SEGMENT_DURATION_MS ||
+      text.length >= MAX_SEGMENT_CHARS;
+    if (sentenceEnd || longPause || tooLong) flush();
+  }
+  flush();
+  return pieces;
+}
+
 /** Map AssemblyAI utterances to the shared transcript contract. */
 export function mapAssemblyAiSegments(result: AssemblyAiTranscript): TranscriptSegment[] {
   const source = result.utterances?.length
@@ -83,6 +126,7 @@ export function mapAssemblyAiSegments(result: AssemblyAiTranscript): TranscriptS
       : [];
 
   return source
+    .flatMap((utterance) => splitUtterance(utterance))
     .filter(
       (s) =>
         typeof s.text === 'string' &&
