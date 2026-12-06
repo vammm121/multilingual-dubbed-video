@@ -43,6 +43,21 @@ describe('ProjectStore round-trip', () => {
     expect(pipeline.steps.every((s) => s.status === 'pending')).toBe(true);
   });
 
+  it('preserves a selected STT provider for default and manually named projects', async () => {
+    const video = await writeDummyVideo(tmp);
+    const settings = defaultSettings({ sttProviderId: 'assemblyai-stt', sttModel: 'large-v3-turbo' });
+
+    const fromVideoName = await store.createProject(createProjectInput(video, { name: 'source-video', settings }));
+    const manuallyNamed = await store.createProject(createProjectInput(video, { name: 'My custom project', settings }));
+
+    expect((await store.getProject(fromVideoName.id)).settings.sttProviderId).toBe('assemblyai-stt');
+    expect((await store.getProject(manuallyNamed.id)).settings.sttProviderId).toBe('assemblyai-stt');
+
+    const revised = await store.reviseProject(manuallyNamed, { name: 'Renamed project', settings });
+    expect(revised.settings.sttProviderId).toBe('assemblyai-stt');
+    expect((await store.getProject(revised.id)).settings.sttProviderId).toBe('assemblyai-stt');
+  });
+
   it('round-trips an updated project (status + mediaInfo)', async () => {
     const video = await writeDummyVideo(tmp);
     const project = await store.createProject(createProjectInput(video));

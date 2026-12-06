@@ -615,7 +615,7 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     }
 
     void this.loadLanguages();
-    void this.init(kept !== null);
+    this.initialization = this.init(kept !== null);
     void this.loadPresets();
     void this.ipc.listBrandKit().then((a) => this.brandAssets.set(a), () => undefined);
     void this.loadSeriesAi();
@@ -984,6 +984,8 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     this.error.set(null);
     const name = this.name().trim() || joinedNameOf(this.joinPaths()) || this.translate.instant('misc.untitled-project');
     try {
+      // Do not create from defaultSettings() while provider defaults are still loading.
+      await this.initialization;
       const series = this.seriesRequest();
       if (series?.aiProviderId) rememberSeriesAi(series.aiProviderId);
       const existing = this.createdProjectId();
@@ -1057,6 +1059,8 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
   private pristine: string | null = null;
   /** Defaults applied: before that, the form holds nothing of the user's or the app's. */
   private initialized = false;
+  /** The first step must not create a project while provider defaults are still loading. */
+  private initialization: Promise<void> = Promise.resolve();
 
   /** Everything the form holds, as the draft keeps it. */
   private currentDraft(): NewProjectDraft {
@@ -1623,6 +1627,8 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     const name =
       this.name().trim() || deriveProjectName(this.inputVideoPath()) || this.translate.instant('misc.untitled-project');
     try {
+      // Do not create from defaultSettings() while provider defaults are still loading.
+      await this.initialization;
       const series = this.seriesRequest();
       if (series?.aiProviderId) rememberSeriesAi(series.aiProviderId);
       const input: CreateProjectInput = {
