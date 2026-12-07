@@ -407,3 +407,72 @@ node-orchestrator pass 1901/1902. Test còn lại (hàng đợi dub) cũng fail 
 Prettier báo nhiều file chưa đúng định dạng, nhưng repo vốn đã như vậy từ trước nên mình không format lại.
 Mình chưa chạy test của app desktop (chưa cài thư viện cho phần đó). Phần sửa trong trình chỉnh sửa chỉ là giữ lại thêm một trường.
 Còn một điều chưa kiểm chứng: mình chưa chạy thử với model thật nên chưa biết bản dịch mới có gần bản ElevenLabs hơn hay không. Bạn chạy lại video này từ bước dịch, gửi mình file SRT mới, mình sẽ so sánh.
+
+
+# Kế hoạch: lồng tiếng sang ngôn ngữ khác bằng Kokoro và đa engine TTS
+
+## Mục tiêu và quyết định model
+
+Tính năng cần cho phép video nói tiếng Anh, Trung, Hàn, Nhật hoặc ngôn ngữ khác được dịch sang ngôn ngữ đích bằng một engine TTS phù hợp. Cần tách rõ hai mục tiêu: Kokoro cung cấp các preset voice đa ngôn ngữ; còn việc giữ đúng giọng/timbre của người nói gốc là **cross-lingual voice cloning**, một capability khác.
+
+Chọn **Kokoro làm engine TTS đa ngôn ngữ triển khai trước**. Kokoro là engine preset voice nhẹ, chạy CPU, đã có khung catalog/provider trong repository và phù hợp để người dùng chọn giọng đọc cho nhiều ngôn ngữ. Kokoro **không clone giọng từ reference audio**, vì vậy không được gắn nhãn hoặc quảng cáo là “giọng người trong video”. Tính năng copy giọng người trong video phải báo rằng Kokoro chỉ tạo bản dub bằng giọng Kokoro đã chọn.
+
+Cross-lingual cloning được giữ thành phase riêng, chưa chọn model trong thay đổi này. Có thể đánh giá lại VoxCPM2 hoặc model khác sau khi có yêu cầu phần cứng, license và benchmark thực tế. Không dùng OmniVoice làm fallback âm thầm: catalog hiện tại ghi model weights là CC BY-NC 4.0 và reference cloning chưa được nối vào worker của repository.
+
+VieNeu-TTS vẫn giữ vai trò engine tối ưu cho tiếng Việt với preset voice và cloning tiếng Việt hiện có. Piper, Kokoro, Supertonic và OpenAI tiếp tục là các engine preset/fallback theo ngôn ngữ; chúng không được đánh dấu là cross-lingual clone nếu không giữ được timbre của reference. Khi engine clone không hỗ trợ ngôn ngữ đích, UI phải báo rõ và yêu cầu chọn engine khác, không âm thầm đổi sang giọng mặc định.
+
+## Phase 0 — kiểm kê và chốt contract
+
+- Kiểm tra lại phần đã có: `VoiceEngineInfo.cloning`, `crossLingual`, `VoiceProfile.enrollments`, `voiceFromVideo`, speaker detection, `NeuralTtsProvider` và các route tạo voice từ project.
+- Kiểm tra metadata/UI Kokoro với worker/provider thực sự đã chạy được. Hiện repository đã có engine pack Kokoro và catalog voice, nhưng cần xác nhận provider, route, model download, language filtering và fallback hoạt động đồng nhất từ UI tới worker.
+- Chốt capability matrix cho từng engine: ngôn ngữ reference, ngôn ngữ đích, cross-lingual, sample rate, GPU/CPU, VRAM/RAM, độ dài reference, có cần transcript không, license và điều kiện sử dụng.
+- Mở rộng `VoiceEngineInfo`/catalog nếu cần để có `referenceLanguage`, `supportedTargetLanguages`, `reference.transcript`, `hardware`, `minRamMb`, `sampleRate` và lý do engine không thể clone.
+- Giữ consent hiện có. Voice lấy từ video phải ghi `relation: 'source-video'`; không tạo hoặc dùng clone nếu người dùng chưa xác nhận quyền sử dụng giọng.
+
+## Phase 1 — lấy reference sạch từ video
+
+- Sau STT và speaker detection, chọn các đoạn 8–15 giây rõ nhất của từng `speakerId`: một người nói, ít nhạc/tiếng nền, không chồng lời, không cắt giữa từ.
+- Dùng speech regions, diarization và loudness/noise checks hiện có để chấm điểm; ghép nhiều đoạn ngắn nếu một đoạn đơn không đủ speech.
+- Lưu reference đã chuẩn hóa và transcript tương ứng trong project voice profile, kèm fingerprint của nội dung chứ không dựa vào tên file.
+- Với video một người, `voiceFromVideo` dùng speaker nói nhiều nhất. Với nhiều người, tạo profile riêng cho từng speaker và gán qua `speakerVoices`; không trộn reference của nhiều người.
+- Nếu không đạt ngưỡng chất lượng, trả lỗi có hướng dẫn chọn câu khác hoặc dùng preset voice. Không tạo clone từ một đoạn có giọng lẫn nhiều người.
+
+## Phase 2 — hoàn thiện worker và provider Kokoro
+
+- Dùng provider/worker Kokoro hiện có, không tạo enrollment giả. Pin `kokoro-onnx`, phonemizer/misaki, model revision và checksum; catalog phải ghi rõ ngôn ngữ, giọng, license và sample rate.
+- Expose/kiểm tra HTTP contract tương thích worker TTS hiện có: `/health`, `/warmup`, `/voices`, `/synthesize-segments`. Kokoro không cần `/enroll`; nếu UI gửi yêu cầu clone thì provider phải trả lỗi capability rõ ràng.
+- `synthesize-segments` nhận target language, text, voice preset và speaking-rate/timing hint. Cache key gồm engine/model version, voice id, target language, text và tham số generation.
+- Lọc ngôn ngữ trước khi chạy: không để Kokoro đọc ngôn ngữ không có phonemizer bằng voice sai ngôn ngữ. Nếu target không nằm trong catalog, yêu cầu người dùng đổi engine.
+- Giữ output WAV chuẩn, atomic write, retry/resume, batch giới hạn và fallback lỗi có cấu trúc. Fallback chỉ đổi sang engine khác khi người dùng cho phép và phải hiện warning.
+
+## Phase 3 — nối vào pipeline lồng tiếng
+
+- Mở rộng `TtsProvider`/`TtsInput` để truyền `voiceProfileId`, engine enrollment, reference language và target language tới provider mà không làm hỏng request cũ chỉ có `voiceId`.
+- Sửa voice resolution: một line ưu tiên `line.voiceId`, sau đó `speakerVoices[speakerId]`, sau đó project voice; xác nhận voice profile có enrollment đúng engine trước khi bắt đầu run.
+- Tách hai lỗi: engine không hỗ trợ ngôn ngữ đích và engine có hỗ trợ nhưng reference không đạt chuẩn. Cả hai phải xuất hiện trong readiness gate trước khi pipeline chạy.
+- Giữ nguyên bước alignment/time-stretch hiện có. Kokoro sinh ở tốc độ tự nhiên; không thay đổi bản dịch chỉ vì engine mới, và không thêm một LLM rewrite pass.
+- Với series, profile giọng của speaker phải được tái sử dụng theo fingerprint/model/engine tương thích; part có speaker mới cần tạo reference riêng hoặc fallback đã được người dùng chọn.
+- Khi đổi engine hoặc voice profile, invalidation phải đánh dấu đúng các clip TTS bị stale, không bắt buộc chạy lại STT/dịch nếu transcript và bản dịch không đổi.
+
+## Phase 4 — UI và trải nghiệm chọn engine
+
+- Trong màn hình `Tổng hợp giọng nói`, hiển thị engine theo capability thay vì gom tất cả thành “có thể clone”. Badge phải phân biệt `preset`, `cloning`, `cross-lingual cloning`.
+- Với lựa chọn “Lồng tiếng bằng giọng người trong video”, hiển thị rõ Kokoro là “giọng Kokoro đã chọn”, không phải giọng clone. Chỉ cho phép nhãn “giữ giọng người trong video” khi một engine cross-lingual cloning thực sự được cài và đã tạo enrollment/reference hợp lệ.
+- Hiển thị yêu cầu máy, dung lượng tải, ngôn ngữ hỗ trợ, sample-rate, thời gian dự kiến và license/consent trước khi cài hoặc bắt đầu.
+- Cho preview bằng một câu ngắn trong ngôn ngữ đích trước khi lồng tiếng toàn video; preview phải dùng cùng reference/profile và seed ổn định.
+- Với nhiều speaker, cho tạo giọng từng speaker hoặc áp dụng hàng loạt sau khi người dùng xem danh sách reference và số giây speech được chọn.
+- Cập nhật cả `en.json` và `vi.json`; thông báo lỗi phải nói rõ: không hỗ trợ ngôn ngữ, thiếu GPU/RAM, reference nhiễu, thiếu transcript hoặc chưa cài engine.
+
+## Phase 5 — kiểm thử và benchmark chấp nhận
+
+- Unit test shared contract, capability filtering, voice resolution, consent, fingerprint/cache invalidation và backward compatibility của project cũ.
+- Worker test bằng fake model: language filtering, preset voice, deterministic output, batch, retry, model missing và lỗi phonemizer.
+- Integration test từ source video → STT/speaker detection → chọn voice Kokoro → dịch → synthesis → alignment, với một speaker và nhiều speaker.
+- Test tối thiểu các cặp: English→Vietnamese, Chinese→Vietnamese, Japanese→Vietnamese, Vietnamese→English và một cặp châu Âu; kiểm tra không trộn speaker và không đọc sai ngôn ngữ.
+- Benchmark riêng cho Kokoro: pronunciation, intelligibility, RTF, RAM, độ ổn định giữa các câu và độ dài sau alignment. Không dùng “voice similarity” làm tiêu chí pass cho Kokoro vì engine không clone giọng. Cross-lingual cloning sẽ có benchmark similarity riêng ở phase sau.
+- Chỉ bật engine mặc định sau khi có model-backed evaluation trên sample video đại diện. Test prompt hoặc fake worker không đủ để kết luận chất lượng giọng.
+- Kiểm tra license model/codec/dependency ở mỗi lần bump; không phát hành catalog nếu chưa xác định rõ quyền thương mại và nghĩa vụ disclosure/consent.
+
+## Tiêu chí hoàn thành phase 1
+
+Một video có source language và target language nằm trong catalog Kokoro phải tạo được bản dub bằng voice preset đã chọn, phát âm đúng ngôn ngữ, không trộn voice giữa các speaker, resume được sau khi dừng, và báo lỗi rõ nếu Kokoro không hỗ trợ target. Project cũ không có `voiceFromVideo` vẫn chạy đúng như trước. Người dùng có thể chọn Kokoro, VieNeu hoặc preset engine khác; giao diện không được tuyên bố Kokoro giữ nguyên giọng người trong video. Tính năng clone giọng xuyên ngôn ngữ chỉ được bật sau một phase riêng với engine có capability thật.

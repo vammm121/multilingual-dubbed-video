@@ -88,6 +88,8 @@ export interface NeuralTtsOptions {
 
 export class NeuralTtsProvider implements TtsProvider {
   readonly isLocal = true;
+  /** Preset-only providers (including Kokoro) must reject enrollment locally. */
+  readonly supportsCloning: boolean;
   readonly supportsSpeedControl: boolean;
   /** Where the running engine synthesizes ("cuda" | "cpu"), from its /health. */
   private device: string | undefined;
@@ -126,6 +128,7 @@ export class NeuralTtsProvider implements TtsProvider {
     private readonly voiceRefs?: VoiceRefResolver,
     private readonly options: NeuralTtsOptions = {},
   ) {
+    this.supportsCloning = voiceRefs !== undefined;
     this.supportsSpeedControl = options.supportsSpeedControl === true;
   }
 
@@ -139,6 +142,9 @@ export class NeuralTtsProvider implements TtsProvider {
     opts: { denoise: boolean },
     signal?: AbortSignal,
   ): Promise<VoiceEnrollmentResult> {
+    if (!this.supportsCloning) {
+      throw new AppErrorException('VOICE_ENGINE_CANNOT_CLONE', `${this.displayName} only speaks its preset voices.`);
+    }
     const base = (await this.baseUrl(true)).replace(/\/$/, '');
     await this.waitUntilWarm(base, signal);
     return this.enrollAt(base, referencePath, outPath, opts.denoise, signal);

@@ -306,10 +306,15 @@ def test_the_server_passes_the_language_and_refuses_unknown_voices(tmp_path, mon
     )
     res = synthesize_segments(req)
     assert res.fallbackSegments == 0
+    assert res.engine == "kokoro"
     assert seen["language"] == "ja-JP"
 
     bad = synthesize_segments(req.model_copy(update={"voiceId": "kokoro-xx_nobody"}))
     assert bad.status_code == 422
+
+    wrong_language = synthesize_segments(req.model_copy(update={"language": "en-US"}))
+    assert wrong_language.status_code == 422
+    assert "does not support target language" in wrong_language.body.decode()
 
 
 def test_the_adapter_env_selects_the_engine(monkeypatch):

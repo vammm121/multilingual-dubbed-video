@@ -53,6 +53,20 @@ function provider(timeoutMs = 10_000): NeuralTtsProvider {
   );
 }
 
+function kokoroProvider(): NeuralTtsProvider {
+  return new NeuralTtsProvider(
+    'kokoro',
+    'Kokoro (54 voices, 9 languages)',
+    'kokoro',
+    engines,
+    store,
+    10_000,
+    false,
+    undefined,
+    { unitsPerRequest: 16, supportsSpeedControl: true },
+  );
+}
+
 const input = {
   language: 'vi-VN',
   voiceId: 'vieneu-v3-gia-bao',
@@ -83,6 +97,23 @@ const hang = (signal: AbortSignal) =>
   );
 
 describe('NeuralTtsProvider', () => {
+  it('advertises Kokoro as a speed-controlled preset-only provider', async () => {
+    const p = kokoroProvider();
+    expect(p.supportsSpeedControl).toBe(true);
+    expect(p.supportsCloning).toBe(false);
+    expect(p.maxSegmentsPerRequest).toBe(16);
+
+    let workerCalled = false;
+    setWorkerTransport(async () => {
+      workerCalled = true;
+      throw new Error('enrollment must be rejected before contacting the worker');
+    });
+    await expect(p.enroll('/tmp/reference.wav', '/tmp/kokoro.bin', { denoise: true })).rejects.toMatchObject({
+      appError: { code: 'VOICE_ENGINE_CANNOT_CLONE' },
+    });
+    expect(workerCalled).toBe(false);
+  });
+
   it('asks for small batches, so one request can never hold a whole dub', () => {
     expect(provider().maxSegmentsPerRequest).toBe(NEURAL_TTS_UNITS_PER_REQUEST);
     expect(NEURAL_TTS_UNITS_PER_REQUEST).toBeLessThanOrEqual(8);

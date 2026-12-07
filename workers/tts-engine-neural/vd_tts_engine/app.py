@@ -1,4 +1,4 @@
-"""FastAPI server for the VieNeu neural-TTS engine pack.
+"""FastAPI server for the neural-TTS engine pack.
 
 Exposes the SAME contract as the bundled tts-worker so the orchestrator's
 NeuralTtsProvider can call it unchanged (only the base URL differs):
@@ -39,6 +39,15 @@ from .wavio import read_wav_duration_ms, write_silent_wav
 logger = logging.getLogger("vd_tts_engine")
 
 
+def _engine_name() -> str:
+    """Return the adapter name used in responses and capability errors."""
+    return str(getattr(_engine, "name", voices.ENGINE_NAME))
+
+
+def _preset_only_message() -> str:
+    return f"This {_engine_name()} engine only speaks its preset voices."
+
+
 def _make_engine() -> Any:
     """The adapter for this pack: a preset ONNX engine (``VD_TTS_ADAPTER``: zerotts,
     kokoro, supertonic), VieNeu SDK 3.8 (``VIENEU_VARIANT=v38``), else 3.0.5 / v2."""
@@ -68,9 +77,9 @@ def _warmup() -> None:
     orchestrator can fail fast instead of waiting out the synth timeout."""
     try:
         _engine.warmup()
-        logger.info("VieNeu %s warm: model resident.", _engine.variant)
+        logger.info("%s warm: model resident.", _engine_name())
     except Exception as exc:  # noqa: BLE001
-        logger.error("VieNeu %s warm-up failed: %s", _engine.variant, exc)
+        logger.error("%s warm-up failed: %s", _engine_name(), exc)
 
 
 _warmup_started = threading.Event()
@@ -274,9 +283,9 @@ def list_voices(language: str | None = None) -> VoicesResponse:
 
 @app.post("/enroll", response_model=EnrollResponse)
 def enroll(req: EnrollRequest) -> Any:
-    """Make a cloned voice from a reference clip (VieNeu 3.8 only)."""
+    """Make a cloned voice when the selected adapter supports enrollment."""
     if not getattr(_engine, "supports_cloning", False):
-        return _error(422, "VOICE_ENGINE_CANNOT_CLONE", "This VieNeu engine only speaks its preset voices.")
+        return _error(422, "VOICE_ENGINE_CANNOT_CLONE", _preset_only_message())
     try:
         out = _engine.enroll(req.referencePath, req.outPath, denoise=req.denoise)
     except FileNotFoundError:
@@ -297,13 +306,24 @@ def synthesize_segments(req: SynthesizeRequest) -> Any:
     # request (the orchestrator stops the run with the reason) instead of
     # speaking every line in the default voice or in silence.
     if ref is not None and not getattr(_engine, "supports_cloning", False):
-        return _error(422, "VOICE_ENGINE_CANNOT_CLONE", "This VieNeu engine only speaks its preset voices.")
+        return _error(422, "VOICE_ENGINE_CANNOT_CLONE", _preset_only_message())
     validate = getattr(_engine, "validate_voice", None)
     if callable(validate):
         try:
             validate(req.voiceId, ref)
         except ValueError as exc:
             return _error(422, "TTS_VOICE_MISSING", str(exc))
+        # Reject an incompatible preset before touching the model. Wrong
+        # language/phonemizer must not degrade into a silent per-line fallback.
+        if getattr(_engine, "takes_language", False) and req.voiceId and hasattr(_engine, "voices"):
+            requested = req.voiceId.strip().split(":", 1)[-1].strip()
+            compatible = {v.id for v in _engine.voices(req.language)}
+            if requested not in compatible:
+                return _error(
+                    422,
+                    "TTS_VOICE_MISSING",
+                    f'Voice "{req.voiceId}" does not support target language "{req.language}"; choose a compatible preset voice.',
+                )
     extra: dict[str, Any] = {"voice_ref": ref} if ref is not None else {}
     key_extra = dict(extra)
     # Multilingual preset engines read the request's language, and those with a
@@ -379,7 +399,7 @@ def synthesize_segments(req: SynthesizeRequest) -> Any:
             )
         )
 
-    engine_name = "neural-tts" if fallback_count < len(results) else "fallback"
+    engine_name = _engine_name() if fallback_count < len(results) else "fallback"
     return SynthesizeResponse(
         segments=results, engine=engine_name, fallbackSegments=fallback_count, reusedSegments=reused_count
     )
