@@ -82,7 +82,10 @@ export interface TranslationCheckpointKeyParts {
 export function translationCheckpointKey(parts: TranslationCheckpointKeyParts): string {
   return checkpointKey([
     'translation',
-    1, // bump when the meaning of a saved line changes
+    // bump when the meaning of a saved line changes. 2 (2026-12-07): the
+    // prompts ask for a length floor and whole sentences; lines saved under
+    // the ceiling-only prompt are the short ones this fixes.
+    2,
     parts.providerId,
     parts.model ?? null,
     parts.sourceLanguage,

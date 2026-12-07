@@ -118,7 +118,7 @@ export class FakeMediaService implements PipelineMediaService {
     }
     // Otherwise, a TTS-segment WAV may encode its duration as its file content
     // (used by re-synthesis tests where the duration changes when text shortens).
-    if (inputPath.includes('tts_segments')) {
+    if (inputPath.includes('tts_segments') || inputPath.includes('voice-calibration')) {
       try {
         const n = Number.parseInt(await fsp.readFile(inputPath, 'utf8'), 10);
         if (Number.isFinite(n)) return { ...fakeMediaInfo(n), durationMs: n };

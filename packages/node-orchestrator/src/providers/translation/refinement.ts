@@ -120,7 +120,7 @@ export function buildReviewPrompt(
     `- Terminology and names: follow the glossary and keep the same rendering everywhere${vi ? ' — Chinese names in Hán-Việt with Vietnamese letters, never pinyin or Chinese characters' : ''}.`,
     '- Cohesion with the previous lines (connectives, register, tone) and natural SPOKEN phrasing — these lines are performed by a voice, not read.',
     "- Keep each line's content in THAT line. A sentence split across two segments may read awkwardly, but never move words, names or meaning from one segment into another: each segment is spoken at its own moment.",
-    '- Length: stay within each line\'s range ("about N, never more than M") and never make a line meaningfully longer than its draft.',
+    '- Length: stay within each line\'s range ("about N, at least L, never more than M"). Never make a line that is already within its range meaningfully longer than its draft; a draft SHORTER than L leaves the voice silent before the next line — say it more fully toward N with natural spoken phrasing (classifiers, pronouns, the small spoken words), never with new content.',
     '- One spoken form only: no alternatives with "/", no notes or explanations.',
     'When a draft is already correct and natural, return it unchanged. Never merge or split segments.',
     'Respond with ONLY a JSON object of the form {"segments":[{"id":"seg_0001","text":"..."}]} — one entry per input id, no prose, no markdown fences.',

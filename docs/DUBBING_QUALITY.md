@@ -194,6 +194,25 @@ A plain "Run" on the paused project also continues; a retry from Translation
 re-runs the text steps and pauses again. State: `PipelineState.awaitingReview`
 (persisted; cleared when the next run starts).
 
+### B7. Filling the speaker's time (narrated short, 2026-12-07)
+
+A user's en→vi narrated short (VieNeu clone of a fast narrator, AssemblyAI)
+came out with the voice ending 1–3 s before each next line, and lines cut
+mid-sentence. ElevenLabs' dub of the same video says **215** Vietnamese
+syllables in its first 44 s at ~5.3 syllables/s; the app's translation had
+**168**. The fixes, in pipeline order:
+
+| Fix | Where | Notes |
+|---|---|---|
+| **Lines end at a sentence/clause** (not at AssemblyAI's 14th word); a full synthesis group hands an unfinished sentence to the next. | `assemblyAiSttProvider.ts`, `pipeline/grouping.ts` | Commits `fix(stt)`, `fix(tts)`. |
+| **Length floor in every prompt** — `fitBudget` returns `min` (`FIT_FLOOR_RATIO` = 85 % of the target) beside `target`/`max`; translation, raw TranslateGemma and review ask "about N, at least L, never more than M". Narration gets target + floor without the ceiling. Prompts also ask for whole sentences split at the matching clause. | `shared/language/speechBudget.ts`, `llmTranslationProvider.ts`, `refinement.ts` | Translation checkpoint key bumped to **2**, so a resume never reuses lines written under the ceiling-only prompt. |
+| **Voice calibration before translating** — a voice with neither 12 dub clips nor a calibration reads 5 calibration lines (`speechFit.CALIBRATION_LINES`), and their measured units/s (≥ 3 usable clips) budget the translation. Kept per voice in `voice_rates.json` (`calibration`), so it runs once per voice. | runner `calibrateVoiceRate`, `FileVoiceRateBook.recordCalibration` | Evidence order: measured (≥ 12 dub clips) > calibrated > **source tempo** > engine default. |
+| **Source-tempo prior** — for a CLONED voice with nothing measured yet, the engine default is scaled by the original speaker's tempo from the STT word timings (words/s of speech vs the language's ordinary pace, clamped to 0.85–1.35). Any STT with word timings. | `speechFit.sourceSpeechTempo` / `sourceTempoFactor` | The narrated short: 3.8 English words/s → ×1.35 → VieNeu 3.5 → 4.7 syllables/s. A prior only: the calibration replaces it. |
+| **Lengthen pass** (the reverse of auto-fit) — after TTS, a unit whose clip fills < 90 % of its own time (≥ 1.5 s) gets its unlocked lines re-said more fully by the context model toward 100 % (min 92 %, max 108 %, never past ×1.8 of the line), with a strict second pass for lines still under their minimum; accepted only when longer, clean, with no new number. Then the unit is re-voiced once. What stays short goes to alignment's 0.9 slow-down. | `dubPasses.planUnitLengthening` / `lengthenUnderfilledLines`, `contextEngine.judgeLengthening` | Runs with `autoFitOverflow` and only when a context model is configured; silently skipped otherwise. Audit in `translation_report.json` → `autoLengthen`. |
+| **Clone reference from separated speech** — see VOICE_CLONING.md. | `sourceVoices.bestTranscriptWindow` | |
+
+Tests use the user's transcript (`src/test/narratedShort.ts`).
+
 ### Behavioral notes
 
 - `translated.aligned.json` now contains one entry per **synthesis unit**

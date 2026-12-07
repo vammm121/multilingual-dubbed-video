@@ -12,6 +12,9 @@
  *   - {@link planUnitShortening} / {@link shortenOverflowingLines}: auto-fit,
  *     which SHORTENS the current lines of overflowing synthesis units — all of
  *     them, both passes, before any re-synthesis;
+ *   - {@link planUnitLengthening} / {@link lengthenUnderfilledLines}: the
+ *     other way round — LENGTHENS the lines of units whose clip leaves a hole
+ *     in their time, before any re-synthesis;
  *   - {@link tightenOneLine}: the editor's "Tighten to fit" on one line.
  */
 import fsp from 'node:fs/promises';
@@ -29,8 +32,10 @@ import { writeJsonAtomic } from '../../workspace/projectStore.js';
 import type { PromptSegment } from './llmTranslationProvider.js';
 import { applySourceCorrections, type AnalysisAttempt } from './translationContext.js';
 import {
+  judgeLengthening,
   judgeRepair,
   MAX_CUT_SHARE,
+  MAX_GROWTH_SHARE,
   judgeShortening,
   requestRewrites,
   type FallbackContextChat,
@@ -110,6 +115,16 @@ export interface TranslationReport {
     flagged: FlaggedLine[];
     errors?: string[];
     engine?: string;
+    at: string;
+  };
+  /** The last lengthening pass (alignment step): lines said more fully to fill their time. */
+  autoLengthen?: {
+    engine?: string;
+    units: number;
+    changes: ShortenChange[];
+    rejected: ShortenRejection[];
+    stillShort: string[];
+    errors?: string[];
     at: string;
   };
   /** The last auto-fit shortening pass (alignment step). */
@@ -765,6 +780,197 @@ export async function shortenOverflowingLines(
   }
   const stillLong = input.units.filter((u) => estimateMs(u) > u.availableMs * FIT_COMFORT_RATIO).map((u) => u.id);
   return { accepted, changes, rejected, stillLong, errors };
+}
+
+// ---- Lengthening: fill the time of units whose clip runs short ---------------
+
+/**
+ * Units whose clip fills less than this share of their own time are lengthened.
+ * Above it alignment's slow-down (0.9 floor, align.ts underfillRatio) closes
+ * the gap without a new line; below, the slow-down alone leaves a hole the
+ * listener hears (the 2026-12-07 short: VieNeu clips ending 1-3 s early).
+ */
+export const LENGTHEN_BELOW_FILL = 0.9;
+/** The fill a lengthening aims at (natural pace), and the least it should reach. */
+const LENGTHEN_TARGET_FILL = 1.0;
+const LENGTHEN_MIN_FILL = 0.92;
+/** And the most: a little under the comfortable speed-up, so it never overflows. */
+const LENGTHEN_MAX_FILL = 1.08;
+/** Units shorter than this are left alone: a 1 s line is a beat, not a hole. */
+export const MIN_LENGTHEN_WINDOW_MS = 1_500;
+
+/** A synthesis unit whose clip is short for its own time (from alignment). */
+export interface UnderfillUnit {
+  /** Unit id (= first member's id). */
+  id: string;
+  /** Member segment ids, in order. */
+  memberIds: readonly string[];
+  /** The speech of the clip as synthesized (ms). */
+  generatedMs: number;
+  /** The unit's OWN time (first start to last end, ms) — never the pause after it. */
+  ownMs: number;
+}
+
+/** One member's lengthening request: current length and the range to reach. */
+export interface MemberLengthening {
+  id: string;
+  units: number;
+  /** Aim. */
+  target: number;
+  /** At least. */
+  min: number;
+  /** At most. */
+  max: number;
+}
+
+/**
+ * How long each member of an underfilled unit should become. Like
+ * {@link planUnitShortening} it works from the clip: ms per unit = clip ÷ the
+ * unit's units — the voice's pace on THIS line — falling back to the voice's
+ * rate when the clip is implausibly fast (a clip cut short by the engine
+ * would ask for a line twice too long). The unit should then fill
+ * LENGTHEN_TARGET_FILL of its own time; locked members and members under
+ * {@link MIN_SHORTENABLE_UNITS} keep their text, the rest share the growth in
+ * proportion to their length, and none is asked to grow past
+ * {@link MAX_GROWTH_SHARE}. Pure.
+ */
+export function planUnitLengthening(
+  unit: Pick<UnderfillUnit, 'generatedMs' | 'ownMs'>,
+  members: readonly { id: string; text: string; locked?: boolean }[],
+  targetLanguage: string,
+  perSecond: number | undefined,
+): MemberLengthening[] {
+  const counts = members.map((m) => ({ ...m, units: countSpeechUnits(m.text, targetLanguage) }));
+  const total = counts.reduce((a, m) => a + m.units, 0);
+  if (total === 0 || unit.generatedMs <= 0 || unit.ownMs < MIN_LENGTHEN_WINDOW_MS) return [];
+  if (unit.generatedMs >= unit.ownMs * LENGTHEN_BELOW_FILL) return [];
+  const expectedMsPerUnit = 1000 / (perSecond && perSecond > 0 ? perSecond : languageSpeechRate(targetLanguage).perSecond);
+  let msPerUnit = unit.generatedMs / total;
+  if (msPerUnit < expectedMsPerUnit / 2) msPerUnit = expectedMsPerUnit;
+  const want = (fill: number): number => (unit.ownMs * fill) / msPerUnit;
+  const growable = counts.filter((m) => !m.locked && m.units >= MIN_SHORTENABLE_UNITS);
+  const growTotal = growable.reduce((a, m) => a + m.units, 0);
+  if (growTotal === 0) return [];
+  const fixed = total - growTotal;
+  const share = (fill: number): number => Math.min(MAX_GROWTH_SHARE, Math.max(1, (want(fill) - fixed) / growTotal));
+  const [targetShare, minShare, maxShare] = [share(LENGTHEN_TARGET_FILL), share(LENGTHEN_MIN_FILL), share(LENGTHEN_MAX_FILL)];
+  return growable.flatMap((m) => {
+    const max = Math.max(m.units + 1, Math.floor(m.units * maxShare));
+    const target = Math.min(max, Math.max(m.units + 1, Math.round(m.units * targetShare)));
+    const min = Math.min(target, Math.max(m.units + 1, Math.ceil(m.units * minShare)));
+    return target > m.units ? [{ id: m.id, units: m.units, target, min, max }] : [];
+  });
+}
+
+/** Result of {@link lengthenUnderfilledLines}. */
+export interface LengthenOutcome {
+  /** id → accepted new text (only lines that changed). */
+  accepted: Map<string, string>;
+  changes: ShortenChange[];
+  rejected: ShortenRejection[];
+  /** Units still estimated to fill less than LENGTHEN_BELOW_FILL of their time. */
+  stillShort: string[];
+  errors: string[];
+}
+
+/**
+ * Lengthen the lines of every underfilled unit with the context engine — the
+ * mirror of {@link shortenOverflowingLines}: pass 1 for every unit, then ONE
+ * strict pass for the members whose proposal was refused or is still under its
+ * minimum (two tries at most), all before anything is re-synthesized. Each
+ * proposal goes through {@link judgeLengthening}; a refused line keeps its text
+ * and alignment's slow-down fills what it can.
+ */
+export async function lengthenUnderfilledLines(
+  input: DubLanguages & {
+    units: readonly UnderfillUnit[];
+    /** The whole transcript, in order (texts are read, never mutated). */
+    segments: readonly TranscriptSegment[];
+    documentContext?: TranslationDocContext;
+    perSecond?: number;
+  },
+  chat: PassChat,
+  signal?: AbortSignal,
+): Promise<LengthenOutcome> {
+  const languages = passLanguages(input);
+  const indexOf = new Map(input.segments.map((s, i) => [s.id, i]));
+  const text = new Map(input.segments.map((s) => [s.id, (s.translatedText ?? s.sourceText ?? '').trim()]));
+  const original = new Map(text);
+  const textOf = (s: TranscriptSegment): string => text.get(s.id) ?? '';
+  const rejected: ShortenRejection[] = [];
+  const errors: string[] = [];
+  const unitOf = (id: string): number => countSpeechUnits(text.get(id) ?? '', input.targetLanguage);
+
+  const requests = input.units.flatMap((u) =>
+    planUnitLengthening(
+      u,
+      u.memberIds.map((id) => ({ id, text: text.get(id) ?? '', locked: input.segments[indexOf.get(id) ?? -1]?.locked === true })),
+      input.targetLanguage,
+      input.perSecond,
+    ),
+  );
+  const runPass = async (wanted: readonly MemberLengthening[], strict: boolean): Promise<void> => {
+    if (wanted.length === 0) return;
+    const items: RewriteItem[] = wanted.map((r) => {
+      const i = indexOf.get(r.id)!;
+      const seg = input.segments[i]!;
+      return {
+        id: r.id,
+        sourceText: seg.sourceText,
+        currentText: text.get(r.id) ?? '',
+        target: r.target,
+        minUnits: r.min,
+        max: r.max,
+        unit: budgetUnitFor(input.targetLanguage),
+        ...(seg.speakerId ? { speakerId: seg.speakerId } : {}),
+        ...neighboursOf(input.segments, i, textOf),
+      };
+    });
+    const result = await requestRewrites(
+      chat,
+      { kind: 'lengthen', ...languages, items, strict, ...(input.documentContext ? { documentContext: input.documentContext } : {}) },
+      signal,
+    );
+    errors.push(...result.errors);
+    for (const item of items) {
+      const proposed = result.proposals.get(item.id);
+      const verdict = judgeLengthening(item, proposed, languages);
+      // Longer but still under its minimum is progress: the strict pass pushes on.
+      if (verdict.accepted) text.set(item.id, proposed!.trim());
+      else if (proposed !== undefined) rejected.push({ id: item.id, proposed, reason: verdict.reason ?? 'refused' });
+    }
+  };
+
+  await runPass(requests, false);
+  // The second and last try: members refused or still under their minimum,
+  // asked again from where they are now, within the ORIGINAL plan's ceiling.
+  const second = requests.filter((r) => unitOf(r.id) < r.min).map((r) => ({ ...r, units: unitOf(r.id) }));
+  await runPass(second, true);
+
+  const accepted = new Map<string, string>();
+  const changes: ShortenChange[] = [];
+  for (const [id, after] of text) {
+    const before = original.get(id) ?? '';
+    if (after === before) continue;
+    accepted.set(id, after);
+    changes.push({
+      id,
+      before,
+      after,
+      unitsBefore: countSpeechUnits(before, input.targetLanguage),
+      unitsAfter: countSpeechUnits(after, input.targetLanguage),
+    });
+  }
+  // Estimated with the clip's own ms per unit, as the plan was.
+  const stillShort = input.units
+    .filter((u) => {
+      const before = u.memberIds.reduce((a, id) => a + countSpeechUnits(original.get(id) ?? '', input.targetLanguage), 0);
+      const after = u.memberIds.reduce((a, id) => a + unitOf(id), 0);
+      const estimate = before > 0 ? (u.generatedMs * after) / before : u.generatedMs;
+      return estimate < u.ownMs * LENGTHEN_BELOW_FILL;
+    })
+    .map((u) => u.id);
+  return { accepted, changes, rejected, stillShort, errors };
 }
 
 // ---- Editor: Tighten to fit -----------------------------------------------------

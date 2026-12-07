@@ -16,10 +16,17 @@ import {
   MIN_SAMPLES_FOR_RATE,
   resolveVoiceRate,
   robustMedian,
+  calibrationLinesFor,
+  canCalibrate,
+  MIN_CALIBRATION_SAMPLES,
+  SOURCE_TEMPO_CLAMP,
+  sourceSpeechTempo,
+  sourceTempoFactor,
   voiceRateKey,
   withFitWindows,
   type VoiceRateBook,
 } from './speechFit.js';
+import { NARRATED_SHORT } from '../../test/narratedShort.js';
 
 describe('countSpeechUnits (mirrors the MCP server spokenLength)', () => {
   it('counts Vietnamese syllables, CJK characters, else words', () => {
@@ -53,18 +60,25 @@ describe('fit windows', () => {
 
 describe('fitBudget', () => {
   it('targets the natural pace and caps at the comfortable 1.15× speed-up', () => {
-    expect(fitBudget('vi', 3000, 3.5)).toEqual({ target: 11, max: 12, unit: 'syllables' });
+    // `min` is the floor (FIT_FLOOR_RATIO 0.85 of the target).
+    expect(fitBudget('vi', 3000, 3.5)).toEqual({ target: 11, min: 9, max: 12, unit: 'syllables' });
     // Without a voice rate the shared language default (4.6) applies.
-    expect(fitBudget('vi', 3000)).toEqual({ target: 14, max: 16, unit: 'syllables' });
+    expect(fitBudget('vi', 3000)).toEqual({ target: 14, min: 12, max: 16, unit: 'syllables' });
+    // A 1-2 unit line gets no floor below its target.
+    expect(fitBudget('vi', 500, 3.5)).toEqual({ target: 2, min: 2, max: 2, unit: 'syllables' });
     expect(fitBudget('vi', 0)).toBeUndefined();
     expect(fitBudget('vi', undefined)).toBeUndefined();
   });
 
   it('phrases the range the way every prompt quotes it', () => {
-    expect(budgetPhrase({ target: 11, max: 12, unit: 'syllables' }, 'vi')).toBe(
-      'about 11 syllables (âm tiết), never more than 12',
+    expect(budgetPhrase({ target: 11, min: 9, max: 12, unit: 'syllables' }, 'vi')).toBe(
+      'about 11 syllables (âm tiết), at least 9, never more than 12',
     );
-    expect(budgetPhrase({ target: 1, max: 1, unit: 'words' }, 'en')).toBe('about 1 words, never more');
+    expect(budgetPhrase({ target: 1, min: 1, max: 1, unit: 'words' }, 'en')).toBe('about 1 words, never more');
+    // Continuous narration: the floor without the ceiling.
+    expect(budgetPhrase({ target: 11, min: 9, max: 12, unit: 'syllables' }, 'vi', { ceiling: false })).toBe(
+      'about 11 syllables (âm tiết), at least 9',
+    );
   });
 });
 
@@ -164,5 +178,75 @@ describe('FileVoiceRateBook', () => {
     expect(await book.rate('a')).toBeUndefined();
     await book.record('a', [3]);
     expect(JSON.parse(await fsp.readFile(file, 'utf8')).voices.a.samples).toEqual([3]);
+  });
+});
+
+describe("the original speaker's tempo (a cloned voice's prior)", () => {
+  it('reads the narrated short at ~3.8 English words per second of speech', () => {
+    // 22 AssemblyAI lines, pauses over 250 ms and gaps between lines left out.
+    expect(sourceSpeechTempo(NARRATED_SHORT, 'en')).toBeCloseTo(3.8, 1);
+    // 3.8 against the ordinary 2.8: a fast narrator, clamped to the cap.
+    expect(sourceTempoFactor(NARRATED_SHORT, 'en')).toBe(SOURCE_TEMPO_CLAMP.max);
+  });
+
+  it('needs enough timed words, and ignores lines without them', () => {
+    expect(sourceSpeechTempo(NARRATED_SHORT.slice(0, 2), 'en')).toBeUndefined();
+    expect(sourceSpeechTempo(NARRATED_SHORT.map(({ words: _w, ...rest }) => rest), 'en')).toBeUndefined();
+    // A slow speaker is clamped the other way.
+    const slow = [{ words: Array.from({ length: 30 }, (_, i) => ({ word: 'w', startMs: i * 600, endMs: i * 600 + 500 })) }];
+    expect(sourceTempoFactor(slow, 'en')).toBe(SOURCE_TEMPO_CLAMP.min);
+  });
+
+  it('scales the engine default of a CLONED voice only, below a calibration or measurement', async () => {
+    const tempo = { sourceTempo: 1.35 };
+    // A clone (vp_…) of VieNeu: 3.5 × 1.35.
+    const clone = await resolveVoiceRate(undefined, 'vieneu-tts', 'vp_abc', 'vi', tempo);
+    expect(clone.source).toBe('source-tempo');
+    expect(clone.perSecond).toBeCloseTo(4.725, 3);
+    // A stock voice does not copy anyone's pace.
+    expect(await resolveVoiceRate(undefined, 'vieneu-tts', 'xuan-vinh', 'vi', tempo)).toEqual({ perSecond: 3.5, source: 'engine-default' });
+  });
+});
+
+describe('voice calibration', () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'vd-voice-cal-'));
+  });
+  afterEach(async () => {
+    await fsp.rm(dir, { recursive: true, force: true });
+  });
+
+  it('has short ordinary lines for Vietnamese (no names, no numbers)', () => {
+    const lines = calibrationLinesFor('vi-VN')!;
+    expect(lines.length).toBeGreaterThanOrEqual(MIN_CALIBRATION_SAMPLES);
+    for (const l of lines) {
+      expect(countSpeechUnits(l, 'vi')).toBeGreaterThanOrEqual(12);
+      expect(l).not.toMatch(/\d/);
+    }
+    expect(calibrationLinesFor('xx')).toBeUndefined();
+  });
+
+  it('keeps a calibration per voice, ranked below a measurement and above the source tempo', async () => {
+    const file = path.join(dir, 'voice_rates.json');
+    const book = new FileVoiceRateBook(file);
+    expect(canCalibrate(book)).toBe(true);
+    const key = voiceRateKey('vieneu-tts', 'vp_abc', 'vi');
+    expect(await book.recordCalibration(key, [5.0, 5.4])).toBeUndefined(); // too few
+    const cal = await book.recordCalibration(key, [5.0, 5.4, 5.2, 9.9, 5.3]);
+    expect(cal?.perSecond).toBeCloseTo(5.3);
+    // The next dub (another instance) reads it, and the source tempo no longer counts.
+    const next = await resolveVoiceRate(new FileVoiceRateBook(file), 'vieneu-tts', 'vp_abc', 'vi', { sourceTempo: 1.35 });
+    expect(next).toEqual({ perSecond: cal!.perSecond, source: 'calibrated' });
+    // Dub clips keep accumulating beside it, and win once there are enough.
+    await book.record(key, Array.from({ length: MIN_SAMPLES_FOR_RATE }, () => 5.1));
+    expect((await book.calibration(key))?.perSecond).toBeCloseTo(5.3);
+    expect(await resolveVoiceRate(book, 'vieneu-tts', 'vp_abc', 'vi')).toEqual({ perSecond: 5.1, source: 'measured' });
+  });
+
+  it('a book without calibration (a test fake) still resolves', async () => {
+    const plain: VoiceRateBook = { rate: async () => undefined, record: async () => undefined };
+    expect(canCalibrate(plain)).toBe(false);
+    expect((await resolveVoiceRate(plain, 'vieneu-tts', 'vp_abc', 'vi', { sourceTempo: 1.2 })).source).toBe('source-tempo');
   });
 });

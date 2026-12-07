@@ -193,6 +193,7 @@ export interface RewriteItem {
    * Fewest units an accepted shortening may have — the cut floor of the
    * ORIGINAL line, so a second pass cannot compound two cuts past
    * {@link MAX_CUT_SHARE} (11 syllables → 7 → 4 happened before this).
+   * For a lengthening: the fewest units the longer line should reach.
    */
   minUnits?: number;
   previous?: NeighbourLine[];
@@ -200,7 +201,7 @@ export interface RewriteItem {
 }
 
 /** What the rewrite is for. */
-export type RewriteKind = 'shorten' | 'repair';
+export type RewriteKind = 'shorten' | 'lengthen' | 'repair';
 
 /** Inputs to {@link buildRewritePrompt}. */
 export interface RewritePromptArgs {
@@ -233,11 +234,13 @@ export function buildRewritePrompt(args: RewritePromptArgs): string {
     .map((item) => {
       const who = item.speakerId ? ` (${item.speakerId}${item.speaker ? ` = ${item.speaker.name}` : ''})` : '';
       const length =
-        item.max !== undefined
-          ? item.target !== undefined && item.target < item.max
-            ? `about ${item.target} ${unitLabel(item.unit)}, at most ${item.max}`
-            : `at most ${item.max} ${unitLabel(item.unit)}`
-          : undefined;
+        kind === 'lengthen' && item.target !== undefined
+          ? `about ${item.target} ${unitLabel(item.unit)}${item.minUnits !== undefined ? `, at least ${item.minUnits}` : ''}${item.max !== undefined ? `, at most ${item.max}` : ''} (now ${countSpeechUnits(item.currentText, targetLanguage)})`
+          : item.max !== undefined
+            ? item.target !== undefined && item.target < item.max
+              ? `about ${item.target} ${unitLabel(item.unit)}, at most ${item.max}`
+              : `at most ${item.max} ${unitLabel(item.unit)}`
+            : undefined;
       const rows = [
         `${item.id}${who}${length ? ` — length: ${length}` : ''}`,
         ...(item.previous ?? []).map((p) => `  context before (do not copy): ${oneLine(p.sourceText)} => ${oneLine(p.text)}`),
@@ -257,7 +260,16 @@ export function buildRewritePrompt(args: RewritePromptArgs): string {
     .join('\n');
   const context = buildContextHeader({ analysis: args.documentContext });
   const task =
-    kind === 'shorten'
+    kind === 'lengthen'
+      ? [
+          `Each line below is a ${vi ? 'Vietnamese' : targetLanguage} dubbing line that is too SHORT for the time the original speaker took: the voice finishes early and leaves a silence before the next line. Rewrite the CURRENT line longer, to the given length:`,
+          `- Say the SAME thing more fully, the way a native speaker telling this story would say it: complete phrasing instead of clipped words, classifiers and pronouns, the small spoken words of the language${vi ? ' (e.g. "cái", "một", "của hắn", "thì", "liền", "đều", "hết", "này"; "tiêu đời" → "đi đời nhà ma hết", "vào gỗ" → "vào miếng gỗ")' : ''}, an idiom of the same meaning.`,
+          '- NEVER add a fact, an action, a detail, a number, a name, an opinion or an explanation that the source does not say, and never move content from the lines before or after into this line.',
+          '- Keep its meaning, names (per the glossary), pronouns/terms of address (consistent with the lines before and after), tone and register; no filler that sounds unnatural spoken aloud.',
+          '- Rewrite the current line — do NOT translate the source again from scratch. The source is there so you can check the meaning.',
+          `- ${args.strict ? 'Your previous rewrite was still too short: reach at least the "at least" number this time, never above "at most".' : 'Aim for about the given number; never go above "at most".'}`,
+        ]
+      : kind === 'shorten'
       ? [
           `Each line below is a ${vi ? 'Vietnamese' : targetLanguage} dubbing line that is too long for the time the original speaker took. Rewrite the CURRENT line shorter:`,
           `- Keep its full meaning, names (per the glossary), pronouns/terms of address (consistent with the lines before and after), and tone. Remove filler and redundancy, prefer shorter words and phrasings${vi ? ' (e.g. drop "đã", "rồi", "thì", "là" where the meaning survives)' : ''}.`,
@@ -454,6 +466,53 @@ export function judgeShortening(
       units,
     };
   }
+  return { accepted: true, flags, units };
+}
+
+/**
+ * Longest a lengthening may make a line, as a multiple of the current one: past
+ * it the model is writing a new line, not saying this one more fully.
+ * ElevenLabs' Vietnamese of the 2026-12-07 short ran 1.28× the app's lines.
+ */
+export const MAX_GROWTH_SHARE = 1.8;
+
+/** Numbers written in a line (digits, as tokens). */
+const numbersIn = (text: string): string[] => text.match(/\d+(?:[.,]\d+)*/g) ?? [];
+
+/**
+ * The acceptance rule for a LENGTHENING. Accept only when the proposal:
+ *   1. is strictly longer than the current line, and not past its `max` nor
+ *      {@link MAX_GROWTH_SHARE} of it — a line that grew too far added content;
+ *   2. passes the line checks without breaking anything the current line passed;
+ *   3. writes no number the current line and its source do not have (a cheap
+ *      guard against invented detail);
+ *   4. is not the source echoed back and copies no neighbour.
+ * Otherwise the current text stays and alignment's slow-down fills what it can.
+ */
+export function judgeLengthening(
+  item: Pick<RewriteItem, 'sourceText' | 'currentText' | 'max' | 'previous' | 'next' | 'speakerId'>,
+  proposed: string | undefined,
+  languages: RewriteLanguages,
+): RewriteVerdict {
+  const text = (proposed ?? '').trim();
+  const units = countSpeechUnits(text, languages.targetLanguage);
+  const ctx = { sourceText: item.sourceText, ...languages, ...(item.speakerId ? { speakerId: item.speakerId } : {}) };
+  const flags = checkDubLine(text, ctx);
+  if (!text) return { accepted: false, reason: 'no proposal', flags, units };
+  if (looksUntranslated({ sourceText: item.sourceText }, text)) return { accepted: false, reason: 'echoes the source', flags, units };
+  if (copiesNeighbour(item, text)) return { accepted: false, reason: 'copies a neighbouring line', flags, units };
+  const before = countSpeechUnits(item.currentText, languages.targetLanguage);
+  if (units <= before) return { accepted: false, reason: `not longer (${units} vs ${before})`, flags, units };
+  const ceiling = Math.min(item.max ?? Number.POSITIVE_INFINITY, Math.max(before + 2, Math.floor(before * MAX_GROWTH_SHARE)));
+  if (units > ceiling) return { accepted: false, reason: `grew too far (${units} of ${before}, at most ${ceiling})`, flags, units };
+  const current = checkDubLine(item.currentText, ctx);
+  const broken = flags.filter((f) => !current.includes(f));
+  if (broken.length > 0) {
+    return { accepted: false, reason: `fails line checks: ${describeFlags(broken, languages.targetLanguage, languages.register)}`, flags, units };
+  }
+  const known = new Set([...numbersIn(item.currentText), ...numbersIn(item.sourceText)]);
+  const invented = numbersIn(text).filter((n) => !known.has(n));
+  if (invented.length > 0) return { accepted: false, reason: `adds a number (${invented.join(', ')})`, flags, units };
   return { accepted: true, flags, units };
 }
 

@@ -60,6 +60,15 @@ import {
   type TranslationReportDoc,
 } from './format.js';
 
+
+/** How each pace source is named to Claude (speechFit.resolveVoiceRate's evidence order). */
+const PACE_WORDS: Record<'measured' | 'calibrated' | 'source-tempo' | 'engine-default', string> = {
+  measured: 'measured',
+  calibrated: 'calibrated (measured on calibration lines)',
+  'source-tempo': "estimated (from the original speaker's tempo)",
+  'engine-default': 'typical',
+};
+
 export interface VideoDubberServerOptions {
   api: VideoDubberApi;
   /** The desktop app to start when it is not running (packaged builds only). */
@@ -2200,7 +2209,7 @@ export function createVideoDubberServer(opts: VideoDubberServerOptions): McpServ
         stale: all.filter((s) => s.ttsStale).length,
       };
       const pace = doc.speechRate
-        ? ` Budgets use the voice's ${doc.speechRate.source === 'measured' ? 'measured' : 'typical'} pace of ${doc.speechRate.perSecond.toFixed(1)}/s.`
+        ? ` Budgets use the voice's ${PACE_WORDS[doc.speechRate.source]} pace of ${doc.speechRate.perSecond.toFixed(1)}/s.`
         : '';
       const songs = all.filter((s) => s.song === true).length;
       const songNote =

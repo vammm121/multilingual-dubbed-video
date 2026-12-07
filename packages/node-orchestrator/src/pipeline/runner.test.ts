@@ -19,6 +19,7 @@ import {
   type TtsResult,
 } from '@videodubber/shared';
 import { PipelineRunner, planSttChunks, translationProgress, type RunnerDeps } from './runner.js';
+import { FileVoiceRateBook, voiceRateKey } from '../providers/translation/speechFit.js';
 import type { DubbingTranslationInput } from '../providers/translation/llmTranslationProvider.js';
 import type { PipelineEvent } from '../events.js';
 import type { SpeechMapService } from './speechMap.js';
@@ -453,6 +454,88 @@ describe('PipelineRunner — auto-fit overflowing translations', () => {
     const report = JSON.parse(await fsp.readFile(path.join(paths.subtitlesDir, 'translation_report.json'), 'utf8'));
     expect(report.autoFit.changes).toEqual([]);
     expect(report.autoFit.rejected.map((r: { id: string }) => r.id)).toEqual(expect.arrayContaining(['seg_0001', 'seg_0002']));
+  });
+
+  /** One 3 s line whose translation is `text`; the chat engine answers every rewrite with `reply`. */
+  async function runOneLine(
+    text: string,
+    reply: (id: string) => string,
+    opts: { autoFitOverflow?: boolean; voiceRates?: FileVoiceRateBook } = {},
+  ): Promise<{ paths: ReturnType<ProjectStore['paths']>; events: string[]; prompts: string[]; project: Awaited<ReturnType<ProjectStore['createProject']>> }> {
+    const video = await writeDummyVideo(tmp);
+    const project = await store.createProject(
+      createProjectInput(video, {
+        settings: defaultSettings({ maxSpeedRatio: 1.6, allowedOverflowMs: 300, autoFitOverflow: opts.autoFitOverflow ?? true }),
+      }),
+    );
+    const paths = store.paths(project.id);
+    const translation: TranslationProvider = {
+      id: 'argos',
+      displayName: 'mt',
+      isLocal: true,
+      async translateSegments(input: TranslationInput): Promise<TranslationResult> {
+        return { segments: input.segments.map((s) => ({ id: s.id, translatedText: text })) };
+      },
+    };
+    const events: string[] = [];
+    const prompts: string[] = [];
+    const registry = fakeRegistry(new FakeSttProvider(makeSegments([[0, 3000, 'en0']])), translation, syllableTts(events));
+    registry.registerTranslation(chatEngine(events, prompts, reply) as never);
+    const bus = buses.get(project.id);
+    await new PipelineRunner({
+      store,
+      media: new FakeMediaService({ mediaInfo: fakeMediaInfo(10_000), clipEdges: { leadMs: 0, tailMs: 0 } }),
+      registry,
+      bus,
+      logger: new ProjectLogger(paths.pipelineLog, bus),
+      ...(opts.voiceRates ? { voiceRates: opts.voiceRates } : {}),
+    }).run(project, { signal: new AbortController().signal });
+    return { paths, events, prompts, project };
+  }
+
+  it('lengthens a line whose voice ends well before its time, then re-voices it once', async () => {
+    // 5 syllables -> 1500 ms in a 3000 ms line (50 %): said more fully to 9
+    // (the 1.8x growth cap), 2700 ms; the 0.9 slow-down fills the rest.
+    const NINE = 'một hai ba bốn năm sáu bảy tám chín';
+    const { paths, events, prompts } = await runOneLine('một hai ba bốn năm', () => NINE);
+    expect(prompts.some((p) => p.includes('too SHORT') && p.includes('at least 9'))).toBe(true);
+    const translated = JSON.parse(await fsp.readFile(paths.translatedJson, 'utf8')) as { segments: { translatedText: string; ttsStale?: boolean }[] };
+    expect(translated.segments[0]!.translatedText).toBe(NINE);
+    expect(translated.segments[0]!.ttsStale).toBeUndefined();
+    // The model ran before the re-voicing, and only once per line.
+    expect(events.slice(events.indexOf('chat') + 1)).toEqual(['tts:seg_0001']);
+    const aligned = JSON.parse(await fsp.readFile(paths.translatedAlignedJson, 'utf8')) as { generatedDurationMs: number; placedDurationMs: number }[];
+    expect(aligned[0]!.generatedDurationMs).toBe(2700);
+    expect(aligned[0]!.placedDurationMs).toBe(3000);
+    const report = JSON.parse(await fsp.readFile(path.join(paths.subtitlesDir, 'translation_report.json'), 'utf8'));
+    expect(report.autoLengthen.changes).toEqual([expect.objectContaining({ id: 'seg_0001', unitsBefore: 5, unitsAfter: 9 })]);
+  });
+
+  it('leaves a short line alone when auto-fit is off', async () => {
+    const { paths, prompts } = await runOneLine('một hai ba bốn năm', () => 'một hai ba bốn năm sáu bảy tám chín', { autoFitOverflow: false });
+    expect(prompts.some((p) => p.includes('too SHORT'))).toBe(false);
+    const translated = JSON.parse(await fsp.readFile(paths.translatedJson, 'utf8')) as { segments: { translatedText: string }[] };
+    expect(translated.segments[0]!.translatedText).toBe('một hai ba bốn năm');
+  });
+
+  it("calibrates a voice with no measurements before translating, once, and budgets with it", async () => {
+    const book = new FileVoiceRateBook(path.join(tmp, 'voice_rates.json'));
+    const NINE = 'một hai ba bốn năm sáu bảy tám chín';
+    const first = await runOneLine(NINE, () => NINE, { voiceRates: book });
+    // The calibration lines were read before the transcript's first line.
+    const calibration = first.events.findIndex((e) => e.startsWith('tts:seg_9001'));
+    expect(calibration).toBeGreaterThan(-1);
+    expect(calibration).toBeLessThan(first.events.indexOf('tts:seg_0001'));
+    // 300 ms per syllable = 3.33 syllables/s, kept for this voice...
+    const key = voiceRateKey(first.project.settings.ttsProviderId, first.project.settings.ttsVoiceId, 'vi');
+    expect((await book.calibration(key))?.perSecond).toBeCloseTo(3.33, 2);
+    const log = await fsp.readFile(first.paths.pipelineLog, 'utf8');
+    expect(log).toMatch(/line lengths budgeted at 3\.33 units\/s, calibrated/);
+    // ...and its scratch removed.
+    await expect(fsp.stat(path.join(first.paths.cacheDir, 'voice-calibration'))).rejects.toThrow();
+    // The next dub of this voice does not calibrate again.
+    const second = await runOneLine(NINE, () => NINE, { voiceRates: book });
+    expect(second.events.some((e) => e.startsWith('tts:seg_9001'))).toBe(false);
   });
 
   it('does not refit when autoFitOverflow is false', async () => {

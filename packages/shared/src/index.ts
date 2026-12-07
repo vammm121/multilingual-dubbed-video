@@ -355,6 +355,7 @@ export {
   fitWindowMs,
   fitBudget,
   FIT_COMFORT_RATIO,
+  FIT_FLOOR_RATIO,
   GAP_BREATH_MS,
   MAX_GAP_CREDIT_MS,
 } from './language/speechBudget.js';

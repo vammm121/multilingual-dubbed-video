@@ -292,11 +292,15 @@ export function buildTranslationPrompt(
   const tName = languageName(targetLanguage);
   const list = segments
     .map((s) => {
-      const budget = opts?.continuousNarration ? undefined : segmentFitBudget(s, targetLanguage, opts?.perSecond);
+      // Narration gets a length too, without the ceiling: its timing is
+      // advisory (adjacent lines are paced together), but a passage written
+      // with no length at all came out ~28 % shorter than the speaker
+      // (168 vs ElevenLabs' 215 syllables on the 2026-12-07 short).
+      const budget = segmentFitBudget(s, targetLanguage, opts?.perSecond);
       const windowMs = s.fitMs ?? (s.endMs ?? 0) - (s.startMs ?? 0);
       const hint =
         budget !== undefined
-          ? `  [spoken window: ${(windowMs / 1000).toFixed(1)}s; length: ${budgetPhrase(budget, targetLanguage)}]`
+          ? `  [spoken window: ${(windowMs / 1000).toFixed(1)}s; length: ${budgetPhrase(budget, targetLanguage, opts?.continuousNarration ? { ceiling: false } : {})}]`
           : '';
       // Collapse any internal line breaks so each segment stays on one line of
       // the numbered list the model reads.
@@ -323,11 +327,13 @@ export function buildTranslationPrompt(
           '- This is continuous narration: adjacent segments are pieces of one flowing passage, not independent short dialogue turns.',
           '- Preserve the FULL meaning and all concrete details of every segment, including causes, actions, quantities, sequence, and consequences. Do not summarize, omit, or shorten an idea just to fit an individual cue.',
           '- The timestamps are advisory subtitle boundaries for this narration. Write a natural, complete target-language passage; later dubbing groups will pace the adjacent lines together.',
+          '- The voice must fill the time the narrator spoke: when a length is given ("about N, at least L"), aim for about N and never write fewer than L. Reach it the way a native storyteller SAYS it — full phrasing, classifiers, pronouns and the small spoken words of the language — never by adding facts, opinions or content the source does not have.',
         ]
       : [
-          '- These are spoken dialogue lines for dubbing: each one is performed by a voice in the time the original speaker took. Write it the way a native speaker would SAY it — natural and concise, no filler.',
-          '- When a length is given ("about N, never more than M"), aim for about N and never exceed M — while keeping the FULL meaning. Do not drop content to get below N; a line that keeps its meaning at N beats a shorter one that loses it.',
+          '- These are spoken dialogue lines for dubbing: each one is performed by a voice in the time the original speaker took. Write it the way a native speaker would SAY it — natural and complete, no filler.',
+          '- When a length is given ("about N, at least L, never more than M"), aim for about N, never exceed M and never write fewer than L — while keeping the FULL meaning. Do not drop content to get below N; a line that keeps its meaning at N beats a shorter one that loses it. A line under L leaves the voice silent before the next line: say it more fully (natural spoken phrasing), never add content.',
         ]),
+    '- Translate whole sentences: when a sentence of the source runs over two segments, split your sentence at the matching clause so each segment reads and sounds complete on its own — never end a segment on a word that only makes sense with the next one (a dangling "and", "but", "the whole", "is").',
     `- ${ASR_SOURCE_NOTE}`,
     '- Preserve names, numbers, and the tone of the original.',
     `- EVERY segment must be rendered in ${tName} — never return a line unchanged and never leave source-script characters in the output. Render names with the target language's convention (e.g. Chinese names into Sino-Vietnamese when translating into Vietnamese: 唐三藏 → Đường Tam Tạng — never pinyin like "Tang Sanzang"). When the context lists a name as "target form (source form)", use ONLY the target form in the spoken line — never copy the parenthesized source form.`,
@@ -507,11 +513,13 @@ export function buildRawTranslationPrompt(
 ): string {
   const sName = languageName(sourceLanguage);
   const tName = languageName(targetLanguage);
-  const budget = opts?.plain || opts?.continuousNarration ? undefined : segmentFitBudget(segment, targetLanguage, opts?.perSecond);
+  const budget = opts?.plain ? undefined : segmentFitBudget(segment, targetLanguage, opts?.perSecond);
   const fit =
     budget !== undefined
       ? ` Aim for ${budgetPhrase(budget, targetLanguage)}, so it fits the spoken dubbing timing, and keep the full meaning.`
       : '';
+  const narrationFit =
+    budget !== undefined ? ` Aim for ${budgetPhrase(budget, targetLanguage, { ceiling: false })}, so the voice fills the narrator's time.` : '';
   const text = segment.sourceText.replace(/\r\n?/g, '\n').trim();
   return (
     `You are a professional ${sName} (${sourceLanguage}) to ${tName} (${targetLanguage}) translator. ` +
@@ -519,7 +527,7 @@ export function buildRawTranslationPrompt(
     `${tName} grammar, vocabulary, and cultural sensitivities.\n` +
     `Produce only the ${tName} translation, without any additional explanations or commentary.${
       opts?.continuousNarration
-        ? ' This segment is part of continuous narration: preserve its full meaning and concrete details; do not summarize it to fit a short timestamp.'
+        ? ` This segment is part of continuous narration: preserve its full meaning and concrete details; do not summarize it to fit a short timestamp.${narrationFit}`
         : fit
     } ` +
     `Please translate the following ${sName} text into ${tName}:\n\n\n${text}`

@@ -47,7 +47,7 @@ per project in the new-project wizard — and changed again at any time.
 | STT | `faster-whisper` | faster-whisper (CTranslate2, int8/CUDA), worker `:5101` | local | — |
 | STT | `whisper-cpp` | whisper.cpp server (CUDA, Windows) — accelerated Whisper | local | engine pack + model pack |
 | STT | `openai-stt` | OpenAI `whisper-1` transcription API | cloud | OpenAI key |
-| STT | `assemblyai-stt` | AssemblyAI pre-recorded transcription API with utterance/word timestamps | cloud | AssemblyAI key |
+| STT | `assemblyai-stt` | AssemblyAI pre-recorded transcription API with utterance/word timestamps (lines cut at a sentence/clause; word timings also feed the cloned voice's pace prior and the clone window) | cloud | AssemblyAI key |
 | Translation | `argos` | Argos Translate (offline neural MT), worker `:5102` | local | — |
 | Translation | `ollama` | Local LLM via Ollama (default `translategemma:4b`) | local | Ollama daemon |
 | Translation | `llama-cpp` | Local LLM via bundled `llama-server` (TranslateGemma) | local | runtime + model pack |

@@ -3,7 +3,9 @@ import type { TranscriptSegment } from '@videodubber/shared';
 import {
   applyReviewOutcome,
   checkAndRepairLines,
+  lengthenUnderfilledLines,
   linesFailingChecks,
+  planUnitLengthening,
   planUnitShortening,
   retryFailingLines,
   sheetNamesIn,
@@ -11,7 +13,9 @@ import {
   tightenOneLine,
   type PassChat,
 } from './dubPasses.js';
-import { MAX_CUT_SHARE } from './contextEngine.js';
+import { judgeLengthening, MAX_CUT_SHARE, MAX_GROWTH_SHARE } from './contextEngine.js';
+import { countSpeechUnits } from './speechFit.js';
+import { NARRATED_SHORT } from '../../test/narratedShort.js';
 
 const zhVi = { sourceLanguage: 'zh', targetLanguage: 'vi-VN' };
 
@@ -418,5 +422,74 @@ describe('before voicing: the second try (claude-dubber H7)', () => {
     expect(out.flagged).toEqual([]);
     expect(engine.prompts[0]).toMatch(/words at fault: .*"Đông Dương"/);
     expect(engine.prompts[0]).toContain('东洋 → Nhật Bản (or Đông Doanh)');
+  });
+});
+
+describe('lengthening lines whose voice ends early (narrated short, 2026-12-07)', () => {
+  const enVi = { sourceLanguage: 'en', targetLanguage: 'vi' };
+  // "One drop gets in there, and we're all dead." — 2212 ms; the app said
+  // "Một giọt nước thôi là cả đám tiêu đời." (9 syllables), ElevenLabs
+  // "Dính một giọt nước vào đây là tất cả đi đời nhà ma hết." (14).
+  const s13 = NARRATED_SHORT[12]!;
+  const own = s13.endMs - s13.startMs;
+  const clipAt = (perSecond: number): number => (countSpeechUnits(s13.translatedText!, 'vi') / perSecond) * 1000;
+
+  it('plans from the clip: a fast clone at 5.3 syllables/s needs ~12 for its 2.2 s', () => {
+    const plan = planUnitLengthening({ generatedMs: clipAt(5.3), ownMs: own }, [{ id: s13.id, text: s13.translatedText! }], 'vi', 5.3);
+    expect(plan).toEqual([{ id: s13.id, units: 9, target: 12, min: 11, max: 12 }]);
+  });
+
+  it('asks nothing of a clip that already fills 90 %, a short beat, or a locked line', () => {
+    const member = [{ id: 'a', text: 'một hai ba bốn năm sáu bảy tám chín' }];
+    expect(planUnitLengthening({ generatedMs: 1900, ownMs: 2000 }, member, 'vi', 4.5)).toEqual([]);
+    expect(planUnitLengthening({ generatedMs: 600, ownMs: 1200 }, member, 'vi', 4.5)).toEqual([]);
+    expect(planUnitLengthening({ generatedMs: 1000, ownMs: 2000 }, [{ ...member[0]!, locked: true }], 'vi', 4.5)).toEqual([]);
+  });
+
+  it('never asks a line to grow past MAX_GROWTH_SHARE', () => {
+    const [m] = planUnitLengthening({ generatedMs: 1000, ownMs: 6000 }, [{ id: 'a', text: 'một hai ba bốn năm' }], 'vi', 5);
+    expect(m!.max).toBeLessThanOrEqual(Math.floor(5 * MAX_GROWTH_SHARE));
+  });
+
+  it('accepts a fuller saying of the same line, refuses a new number or a line that grew too far', () => {
+    const item = { sourceText: s13.sourceText, currentText: s13.translatedText!, max: 12 };
+    expect(judgeLengthening(item, 'Chỉ một giọt nước lọt vào thôi là cả đám đi đời.', enVi).accepted).toBe(true);
+    expect(judgeLengthening(item, 'Chỉ cần 2 giọt nước lọt vào là cả đám tiêu đời.', enVi).reason).toContain('adds a number');
+    expect(judgeLengthening(item, 'Một giọt nước thôi là cả đám tiêu đời.', enVi).reason).toContain('not longer');
+    expect(
+      judgeLengthening(item, 'Chỉ cần một giọt nước nhỏ thôi lọt vào đây là tất cả chúng ta đều đi đời nhà ma hết cả.', enVi).reason,
+    ).toContain('grew too far');
+  });
+
+  it('tries twice at most: a strict pass only for lines still under their minimum', async () => {
+    const segments = NARRATED_SHORT.slice(11, 14);
+    const engine = chat((_id, prompt) =>
+      prompt.includes('previous rewrite was still too short')
+        ? 'Chỉ một giọt nước lọt vào thôi là cả đám đi đời.' // 12
+        : 'Một giọt nước lọt vào là cả đám tiêu đời.', // 10: longer, under the minimum 11
+    );
+    const out = await lengthenUnderfilledLines(
+      { ...enVi, units: [{ id: s13.id, memberIds: [s13.id], generatedMs: clipAt(5.3), ownMs: own }], segments, perSecond: 5.3 },
+      engine,
+    );
+    expect(engine.prompts).toHaveLength(2);
+    expect(engine.prompts[0]).toContain('too SHORT');
+    expect(engine.prompts[0]).toContain('NEVER add a fact');
+    expect(engine.prompts[0]).toContain('about 12 syllables (âm tiết), at least 11, at most 12 (now 9)');
+    expect(out.changes).toEqual([
+      { id: s13.id, before: s13.translatedText, after: 'Chỉ một giọt nước lọt vào thôi là cả đám đi đời.', unitsBefore: 9, unitsAfter: 12 },
+    ]);
+    expect(out.stillShort).toEqual([]);
+  });
+
+  it('keeps the line when every proposal is refused, and says the unit is still short', async () => {
+    const engine = chat(() => 'Hai giọt nước 2 là cả đám tiêu đời luôn.');
+    const out = await lengthenUnderfilledLines(
+      { ...enVi, units: [{ id: s13.id, memberIds: [s13.id], generatedMs: clipAt(5.3), ownMs: own }], segments: [s13], perSecond: 5.3 },
+      engine,
+    );
+    expect(out.accepted.size).toBe(0);
+    expect(out.rejected.length).toBe(2);
+    expect(out.stillShort).toEqual([s13.id]);
   });
 });

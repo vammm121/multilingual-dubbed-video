@@ -115,17 +115,31 @@ export function fitWindowMs(seg: { startMs: number; endMs: number }, nextStartMs
   return own + credit;
 }
 
-/** A line's length target: aim for `target`, never above `max` (both in `unit`). */
+/**
+ * The shortest a line should be, as a share of its target. A budget with only
+ * a ceiling let lines come out far short of the window: on a narrated en→vi
+ * short (2026-12-07) the app's translation of the first 44 s had 168
+ * syllables where ElevenLabs' dub of the same video has 215, and the voice
+ * ended 1-3 s before every next line. At 85 % of the target a line read at
+ * the natural pace fills ~85 % of its time; alignment's 0.9 slow-down floor
+ * (align.ts underfillRatio) takes it to ~95 %, which sounds like the speaker.
+ */
+export const FIT_FLOOR_RATIO = 0.85;
+
+/** A line's length target: aim for `target`, at least `min`, never above `max` (all in `unit`). */
 export interface FitBudget {
   target: number;
+  /** The shortest a line should be ({@link FIT_FLOOR_RATIO} of `target`). */
+  min: number;
   max: number;
   unit: BudgetUnit;
 }
 
 /**
  * The budget for a window: `target` fits at the voice's natural pace, `max`
- * fits with the comfortable {@link FIT_COMFORT_RATIO} speed-up. Rate = the
- * voice's measured/engine rate, else the language default.
+ * fits with the comfortable {@link FIT_COMFORT_RATIO} speed-up, `min` is the
+ * floor below which the voice leaves a hole ({@link FIT_FLOOR_RATIO}). Rate =
+ * the voice's measured/engine rate, else the language default.
  */
 export function fitBudget(targetLanguage: string, windowMs: number | undefined, perSecond?: number): FitBudget | undefined {
   if (typeof windowMs !== 'number' || !(windowMs > 0)) return undefined;
@@ -133,5 +147,7 @@ export function fitBudget(targetLanguage: string, windowMs: number | undefined, 
   const natural = speechBudget(targetLanguage, 0, windowMs, opts);
   const comfortable = speechBudget(targetLanguage, 0, windowMs * FIT_COMFORT_RATIO, opts);
   if (!natural || !comfortable) return undefined;
-  return { target: natural.amount, max: Math.max(natural.amount, comfortable.amount), unit: natural.unit };
+  // Never a floor that leaves nothing between it and the target on a 1-2 unit line.
+  const min = natural.amount <= 2 ? natural.amount : Math.max(1, Math.round(natural.amount * FIT_FLOOR_RATIO));
+  return { target: natural.amount, min, max: Math.max(natural.amount, comfortable.amount), unit: natural.unit };
 }

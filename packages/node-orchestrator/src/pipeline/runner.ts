@@ -48,6 +48,7 @@ import {
   outputLoudnessLufs,
   projectOutputVideoPath,
   projectOutputThumbnailPath,
+  isVoiceProfileId,
   registerRulesOf,
   subtitleCheckOn,
   type AlignedSegment,
@@ -85,6 +86,11 @@ import {
   readTranslationReport,
   retryFailingLines,
   shortenOverflowingLines,
+  lengthenUnderfilledLines,
+  LENGTHEN_BELOW_FILL,
+  MIN_LENGTHEN_WINDOW_MS,
+  type LengthenOutcome,
+  type UnderfillUnit,
   TRANSLATION_DRAFT_FILE,
   translationDraftPath,
   translationReportPath,
@@ -103,9 +109,12 @@ import {
   type AnalysisChat,
 } from '../providers/translation/translationContext.js';
 import {
+  calibrationLinesFor,
+  canCalibrate,
   clipRates,
   resolveVoiceRate,
   robustMedian,
+  sourceTempoFactor,
   voiceRateKey,
   type ResolvedVoiceRate,
   type VoiceRateBook,
@@ -1805,12 +1814,91 @@ export class PipelineRunner {
    * engine's default, else the language default (evidence in speechFit.ts).
    */
   private async speechRateFor(project: Project): Promise<ResolvedVoiceRate> {
+    // The original speaker's tempo (recognizer word timings) is the prior of a
+    // cloned voice that was never measured nor calibrated (speechFit.ts).
+    const sourceTempo = isVoiceProfileId(project.settings.ttsVoiceId)
+      ? sourceTempoFactor(
+          await readSegments(this.deps.store.paths(project.id).sourceJson).catch(() => []),
+          project.settings.sourceLanguage,
+        )
+      : undefined;
     return resolveVoiceRate(
       this.deps.voiceRates,
       project.settings.ttsProviderId,
       project.settings.ttsVoiceId,
       project.settings.targetLanguage,
+      sourceTempo !== undefined ? { sourceTempo } : {},
     );
+  }
+
+  /**
+   * Calibrate the project voice before its lines are sized: when the voice has
+   * neither enough dub clips nor a calibration in the rate book, it reads the
+   * language's calibration lines (speechFit.CALIBRATION_LINES), each clip's
+   * speech is measured like a dub clip's (clipSpeech.ts), and the median
+   * syllables per second is kept in the book — once per voice, so the next dub
+   * of this voice skips it. The translation then budgets every line with the
+   * voice's real pace instead of the engine default: a VieNeu clone of a fast
+   * narrator read ~5 syllables/s against the 3.5 assumed, and every line came
+   * out short (2026-12-07). Five short clips, one engine call.
+   *
+   * Never fails the step: an engine that cannot run now (the GPU is busy, the
+   * fallback voice answered) leaves the prior in place and says so; a cancel
+   * propagates. VD_VOICE_CALIBRATION=0 turns it off.
+   */
+  private async calibrateVoiceRate(project: Project, paths: WorkspacePaths, signal: AbortSignal): Promise<void> {
+    const { settings } = project;
+    const book = this.deps.voiceRates;
+    const lines = calibrationLinesFor(settings.targetLanguage);
+    if (process.env.VD_VOICE_CALIBRATION === '0' || !canCalibrate(book) || !settings.ttsProviderId || !lines) return;
+    const key = voiceRateKey(settings.ttsProviderId, settings.ttsVoiceId, settings.targetLanguage);
+    if ((await book.rate(key).catch(() => undefined)) !== undefined) return;
+    if ((await book.calibration(key).catch(() => undefined)) !== undefined) return;
+    throwIfCancelled(signal);
+    const dir = path.join(paths.cacheDir, 'voice-calibration');
+    try {
+      await fsp.mkdir(dir, { recursive: true });
+      const tts = this.deps.registry.getTts(settings.ttsProviderId);
+      this.deps.logger.info(`Measuring the voice's pace: reading ${lines.length} calibration lines before translating...`);
+      const result = await tts.synthesizeSegments(
+        {
+          language: settings.targetLanguage,
+          voiceId: settings.ttsVoiceId,
+          // Ids far from any transcript line's: the worker names files by them.
+          segments: lines.map((text, i) => ({ id: `seg_${9001 + i}`, text, startMs: i * 10_000, endMs: i * 10_000 + 6_000 })),
+          outputDir: dir,
+        },
+        signal,
+      );
+      if (result.engine === 'fallback') {
+        this.deps.logger.warn('Voice pace not measured: the voice engine answered with its fallback voice.');
+        return;
+      }
+      const samples: { text: string; durationMs: number }[] = [];
+      for (const clip of result.segments) {
+        throwIfCancelled(signal);
+        const measured = await measureClip(this.deps.media, clip.audioPath, clip.text, signal).catch((err: unknown) => {
+          if (signal.aborted) throw err;
+          return undefined;
+        });
+        if (measured && measured.outcome !== 'silent' && measured.outcome !== 'cut') {
+          samples.push({ text: clip.text, durationMs: measured.generatedDurationMs });
+        }
+      }
+      const calibration = await book.recordCalibration(key, clipRates(samples, settings.targetLanguage));
+      if (calibration) {
+        this.deps.logger.info(
+          `Voice pace: ${calibration.perSecond.toFixed(2)} units/s over ${calibration.samples.length} calibration line(s); line lengths are budgeted with it.`,
+        );
+      } else {
+        this.deps.logger.warn(`Voice pace not measured: only ${samples.length} usable calibration clip(s).`);
+      }
+    } catch (err) {
+      if (signal.aborted) throw err;
+      this.deps.logger.warn(`Voice pace not measured (${toAppError(err).message}); line lengths use the default pace.`);
+    } finally {
+      await fsp.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
   }
 
   /**
@@ -2332,6 +2420,7 @@ export class PipelineRunner {
     let provider = this.deps.registry.getTranslation(settings.translationProviderId);
     const sourceSegments = await readSegments(paths.sourceJson);
     const languages = { sourceLanguage: settings.sourceLanguage, targetLanguage: settings.targetLanguage };
+    await this.calibrateVoiceRate(project, paths, signal);
     const rate = await this.speechRateFor(project);
     const continuousNarration = isContinuousNarration(
       sourceSegments.map((s) => ({
@@ -2354,11 +2443,8 @@ export class PipelineRunner {
         ? `Every one of the ${sourceSegments.length} lines is translated and locked: kept as it is, nothing to translate.`
         : `Translating ${sourceSegments.length - kept.size} segments ${settings.sourceLanguage} -> ${settings.targetLanguage} with "${provider.id}"` +
             (kept.size > 0 ? ` (${kept.size} locked line(s) kept as they are)` : '') +
-            (continuousNarration
-              ? ' (continuous narration: full-meaning translation; timing is advisory)'
-              : rate.perSecond !== undefined
-                ? ` (line lengths budgeted at ${rate.perSecond.toFixed(2)} units/s, ${rate.source})`
-                : '') +
+            (continuousNarration ? ' (continuous narration: full-meaning translation; timing is advisory)' : '') +
+            (rate.perSecond !== undefined ? ` (line lengths budgeted at ${rate.perSecond.toFixed(2)} units/s, ${rate.source})` : '') +
             '...',
     );
     const reportPath = translationReportPath(paths.subtitlesDir);
@@ -2798,7 +2884,9 @@ export class PipelineRunner {
     const batchSegments = provider.isLocal ? 8 : undefined;
     const reviewKey = checkpointKey([
       'refine',
-      1,
+      // 2 (2026-12-07): the review prompt asks for a length floor; batches
+      // reviewed under the ceiling-only prompt are not reused.
+      2,
       provider.id,
       (await provider.modelIdentity?.().catch(() => undefined)) ?? provider.displayName,
       languages.sourceLanguage,
@@ -3279,6 +3367,24 @@ export class PipelineRunner {
         onProgress,
       );
     }
+    // The other way round: units whose clip leaves a hole in their own time
+    // get their lines said more fully (dubPasses.lengthenUnderfilledLines),
+    // re-voiced once; what is left, alignment's slow-down fills. Same switch
+    // as auto-fit (it is the same "fit the lines to their time" choice).
+    if (project.settings.autoFitOverflow !== false) {
+      aligned = await this.refitUnderfilledSegments(
+        project,
+        paths,
+        segments,
+        groups,
+        alignInputs,
+        aligned,
+        settings,
+        totalDurationMs,
+        signal,
+        voiceRate,
+      );
+    }
     await onProgress(ALIGN_REFITTED);
 
     // Native-rate fit: when the engine honors a speed parameter (Piper, OpenAI),
@@ -3590,39 +3696,67 @@ export class PipelineRunner {
       return aligned;
     }
 
-    const segById = new Map(segments.map((s) => [s.id, s]));
-    for (const [id, text] of outcome.accepted) {
-      const seg = segById.get(id);
-      if (!seg) continue;
-      seg.translatedText = text;
-      delete seg.qualityFlags; // accepted shortenings passed every line check
-    }
-    const changedGroups = groups.filter((g) => g.segmentIds.some((id) => outcome.accepted.has(id)));
-    for (const g of changedGroups) g.text = unitText(g, segById);
-
-    // The text goes to disk first, marked stale until its clip exists. Written
-    // after the synthesis, a cancel in between left the dub saying the long
-    // line under the short subtitle with nothing to tell; now the editor shows
-    // "voice out of date" on those lines, and the next alignment re-voices them.
-    for (const id of outcome.accepted.keys()) {
-      const seg = segById.get(id);
-      if (seg) seg.ttsStale = true;
-    }
-    await writeTranscriptAtomic(paths, segments);
-    await writeJsonAtomic(paths.synthesisGroupsJson, { groups } satisfies SynthesisGroupsArtifact);
-
-    // ONE synthesis pass for every changed unit, batched per voice and rate
-    // like the TTS step (synthesizeGroups) — after all LLM work is done.
-    throwIfCancelled(signal);
     await onProgress(ALIGN_SHORTENED);
-    await this.synthesizeGroups(
+    const { current, changedUnits } = await this.revoiceRewrittenLines(
       project,
       paths,
-      changedGroups,
+      segments,
+      groups,
+      alignInputs,
+      outcome.accepted,
+      settings,
+      totalDurationMs,
       signal,
       ttsProgress(onProgress, ALIGN_SHORTENED, ALIGN_REFITTED, (m) => this.deps.logger.info(m), 'Auto-fit: re-voiced', 'unit(s)'),
     );
-    for (const id of outcome.accepted.keys()) {
+    this.deps.logger.info(
+      `Auto-fit: shortened ${outcome.changes.length} line(s) in ${changedUnits} unit(s) ` +
+        `(${outcome.rejected.length} proposal(s) refused by the checks); ` +
+        `${current.filter(needsDurationFit).length} unit(s) still need a heavy speed-up.`,
+    );
+    return current;
+  }
+
+  /**
+   * Put rewritten lines (auto-fit's shortenings, the lengthening pass) into
+   * the transcript and re-voice their units, then measure and re-align
+   * everything. The text goes to disk first, marked stale until its clip
+   * exists: written after the synthesis, a cancel in between left the dub
+   * saying the old line under the new subtitle with nothing to tell; now the
+   * editor shows "voice out of date" on those lines, and the next alignment
+   * re-voices them. ONE synthesis pass for every changed unit, batched per
+   * voice and rate like the TTS step — after all LLM work is done. Accepted
+   * rewrites passed every line check, so their flags go. Mutates segments,
+   * groups and alignInputs in place.
+   */
+  private async revoiceRewrittenLines(
+    project: Project,
+    paths: WorkspacePaths,
+    segments: TranscriptSegment[],
+    groups: SynthesisGroup[],
+    alignInputs: AlignInputSegment[],
+    accepted: ReadonlyMap<string, string>,
+    settings: { maxSpeedRatio: number; allowedOverflowMs: number },
+    totalDurationMs: number | undefined,
+    signal: AbortSignal,
+    onBatch?: (done: number, total: number) => Promise<void>,
+  ): Promise<{ current: AlignedSegment[]; changedUnits: number }> {
+    const segById = new Map(segments.map((s) => [s.id, s]));
+    for (const [id, text] of accepted) {
+      const seg = segById.get(id);
+      if (!seg) continue;
+      seg.translatedText = text;
+      delete seg.qualityFlags;
+      seg.ttsStale = true;
+    }
+    const changedGroups = groups.filter((g) => g.segmentIds.some((id) => accepted.has(id)));
+    for (const g of changedGroups) g.text = unitText(g, segById);
+    await writeTranscriptAtomic(paths, segments);
+    await writeJsonAtomic(paths.synthesisGroupsJson, { groups } satisfies SynthesisGroupsArtifact);
+
+    throwIfCancelled(signal);
+    await this.synthesizeGroups(project, paths, changedGroups, signal, onBatch);
+    for (const id of accepted.keys()) {
       const seg = segById.get(id);
       if (seg) delete seg.ttsStale;
     }
@@ -3633,14 +3767,119 @@ export class PipelineRunner {
     }
     // Re-align everything (gap-aware windows depend on neighbours).
     const current = alignSegments(alignInputs, settings, totalDurationMs);
-    this.deps.logger.info(
-      `Auto-fit: shortened ${outcome.changes.length} line(s) in ${changedGroups.length} unit(s) ` +
-        `(${outcome.rejected.length} proposal(s) refused by the checks); ` +
-        `${current.filter(needsDurationFit).length} unit(s) still need a heavy speed-up.`,
-    );
-
-    // The clips now say the shortened lines: clear their stale marks.
+    // The clips now say the new lines: clear their stale marks.
     await writeTranscriptAtomic(paths, segments);
+    return { current, changedUnits: changedGroups.length };
+  }
+
+  /**
+   * Lengthen: say MORE FULLY the lines of every unit whose clip fills less
+   * than {@link LENGTHEN_BELOW_FILL} of its own time, re-voice those units
+   * once and re-align — the mirror of {@link refitOverflowingSegments}.
+   *
+   * Why. A dub that only ever shortens ends early wherever its translation is
+   * terse or its voice is fast: the narrated en→vi short of 2026-12-07 had 168
+   * Vietnamese syllables in its first 44 s where ElevenLabs' dub of the same
+   * video says 215, and every clip ended 1-3 s before the next line. Slowing
+   * the clip alone (align.ts, 0.9 floor) cannot close a 20 % hole without the
+   * voice dragging; ElevenLabs closes it with the words ("tiêu đời" →
+   * "đi đời nhà ma hết"), and so does this pass: the context engine rewrites
+   * the CURRENT line longer with its neighbours and the character sheet,
+   * never adding content (contextEngine.judgeLengthening refuses a proposal
+   * that grew too far, broke a check or wrote a new number). Two tries at most
+   * per line; locked lines and their units' other members keep their text
+   * (planUnitLengthening). Without an instruction-following model, nothing
+   * happens and the slow-down fills what it can. Recorded in
+   * translation_report.json (autoLengthen).
+   */
+  private async refitUnderfilledSegments(
+    project: Project,
+    paths: WorkspacePaths,
+    segments: TranscriptSegment[],
+    groups: SynthesisGroup[],
+    alignInputs: AlignInputSegment[],
+    aligned: AlignedSegment[],
+    settings: { maxSpeedRatio: number; allowedOverflowMs: number },
+    totalDurationMs: number | undefined,
+    signal: AbortSignal,
+    voiceRate: number | undefined,
+  ): Promise<AlignedSegment[]> {
+    throwIfCancelled(signal);
+    const groupById = new Map(groups.map((g) => [g.id, g]));
+    const songIds = new Set(segments.filter(isSong).map((s) => s.id));
+    const units: UnderfillUnit[] = aligned.flatMap((a) => {
+      const g = groupById.get(a.segmentId);
+      if (!g || a.status === 'timing-conflict' || a.generatedDurationMs <= 0) return [];
+      if (g.segmentIds.some((id) => songIds.has(id))) return [];
+      const ownMs = g.endMs - g.startMs;
+      if (ownMs < MIN_LENGTHEN_WINDOW_MS || a.generatedDurationMs >= ownMs * LENGTHEN_BELOW_FILL) return [];
+      return [{ id: g.id, memberIds: g.segmentIds, generatedMs: a.generatedDurationMs, ownMs }];
+    });
+    if (units.length === 0) return aligned;
+    const chat = this.contextEngineFor(project);
+    if (!chat.available) {
+      this.deps.logger.info(
+        `${units.length} unit(s) end well before their time, but no instruction-following model is available to say them more fully; ` +
+          'they are slowed a little instead.',
+      );
+      return aligned;
+    }
+    this.deps.logger.info(`Lengthening the lines of ${units.length} unit(s) whose voice ends well before their time...`);
+    const documentContext = await readDocContext(paths.translationContextJson);
+    let outcome: LengthenOutcome;
+    try {
+      outcome = await lengthenUnderfilledLines(
+        {
+          sourceLanguage: project.settings.sourceLanguage,
+          targetLanguage: project.settings.targetLanguage,
+          units,
+          segments,
+          ...(documentContext ? { documentContext } : {}),
+          ...(voiceRate !== undefined ? { perSecond: voiceRate } : {}),
+        },
+        chat,
+        signal,
+      );
+    } catch (err) {
+      if (signal.aborted) throw err;
+      this.deps.logger.warn(`Could not lengthen lines (${toAppError(err).message}); they are slowed a little instead.`);
+      return aligned;
+    }
+    if (outcome.errors.length > 0) {
+      this.deps.logger.warn(`Lengthening: the model failed on part of the request (${outcome.errors[0]}).`);
+    }
+    await updateTranslationReport(translationReportPath(paths.subtitlesDir), {
+      autoLengthen: {
+        ...(chat.engine ? { engine: chat.engine.displayName } : {}),
+        units: units.length,
+        changes: outcome.changes,
+        rejected: outcome.rejected,
+        stillShort: outcome.stillShort,
+        ...(outcome.errors.length > 0 ? { errors: outcome.errors } : {}),
+        at: new Date().toISOString(),
+      },
+    });
+    if (outcome.accepted.size === 0) {
+      this.deps.logger.info(
+        `Lengthening: no longer line passed the checks (${outcome.rejected.length} proposal(s) refused); they are slowed a little instead.`,
+      );
+      return aligned;
+    }
+    const { current, changedUnits } = await this.revoiceRewrittenLines(
+      project,
+      paths,
+      segments,
+      groups,
+      alignInputs,
+      outcome.accepted,
+      settings,
+      totalDurationMs,
+      signal,
+    );
+    this.deps.logger.info(
+      `Lengthening: said ${outcome.changes.length} line(s) more fully in ${changedUnits} unit(s) ` +
+        `(${outcome.rejected.length} proposal(s) refused by the checks); ${outcome.stillShort.length} unit(s) still short.`,
+    );
     return current;
   }
 

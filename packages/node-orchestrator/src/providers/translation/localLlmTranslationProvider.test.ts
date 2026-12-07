@@ -227,7 +227,7 @@ describe('LocalLlmTranslationProvider — constrained JSON and empty replies', (
       speechRate: 3.5,
       skipAnalysis: true,
     } as never);
-    expect(calls[0]!.body.prompt).toContain('about 7 syllables (âm tiết), never more than 8');
+    expect(calls[0]!.body.prompt).toContain('about 7 syllables (âm tiết), at least 6, never more than 8');
   });
 
   it('TranslateGemma: retries an empty reply once with the plain trained prompt, then returns it EMPTY', async () => {

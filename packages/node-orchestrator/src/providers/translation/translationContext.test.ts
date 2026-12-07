@@ -398,11 +398,11 @@ describe('speech budgets (duration-aware, target-language units)', () => {
     // "A firm ceiling — shorter is BETTER" made models cut meaning on lines
     // that had room (此乃上古至高道术 → "Đạo thuật thượng cổ.", dropping 至高).
     const batch = buildTranslationPrompt('en', 'vi', [seg('seg_0001', 0, 3000, 'Hello there my friend')]);
-    expect(batch).toContain('length: about 14 syllables (âm tiết), never more than 16');
+    expect(batch).toContain('length: about 14 syllables (âm tiết), at least 12, never more than 16');
     expect(batch).toContain('keeping the FULL meaning');
     expect(batch).not.toMatch(/shorter is BETTER|or fewer/);
     const raw = buildRawTranslationPrompt('en', 'vi', seg('seg_0001', 0, 3000, 'Hello there my friend'));
-    expect(raw).toContain('Aim for about 14 syllables (âm tiết), never more than 16');
+    expect(raw).toContain('Aim for about 14 syllables (âm tiết), at least 12, never more than 16');
     expect(raw).toContain('keep the full meaning');
   });
 
@@ -416,10 +416,10 @@ describe('speech budgets (duration-aware, target-language units)', () => {
       undefined,
       { perSecond: 3.5 },
     );
-    expect(prompt).toContain('[spoken window: 3.5s; length: about 12 syllables (âm tiết), never more than 14]');
+    expect(prompt).toContain('[spoken window: 3.5s; length: about 12 syllables (âm tiết), at least 10, never more than 14]');
   });
 
-  it('uses full-meaning narration instructions instead of a per-cue length budget', () => {
+  it('uses full-meaning narration instructions with a length floor but no per-cue ceiling', () => {
     const prompt = buildTranslationPrompt(
       'en',
       'vi',
@@ -429,8 +429,11 @@ describe('speech budgets (duration-aware, target-language units)', () => {
     );
     expect(prompt).toContain('continuous narration');
     expect(prompt).toContain('causes, actions, quantities, sequence, and consequences');
-    expect(prompt).not.toContain('length: about');
+    // 1 s at 3.5/s: about 4, at least 3 — and no ceiling (narration lines are paced together).
+    expect(prompt).toContain('length: about 4 syllables (âm tiết), at least 3]');
     expect(prompt).not.toContain('never more than');
+    expect(prompt).toContain('never write fewer than L');
+    expect(prompt).toContain('Translate whole sentences');
 
     const raw = buildRawTranslationPrompt('en', 'vi', seg('seg_0001', 0, 1000, 'The army is approaching.'), {
       perSecond: 3.5,
@@ -438,7 +441,8 @@ describe('speech budgets (duration-aware, target-language units)', () => {
     });
     expect(raw).toContain('continuous narration');
     expect(raw).toContain('preserve its full meaning');
-    expect(raw).not.toContain('Aim for about');
+    expect(raw).toContain("Aim for about 4 syllables (âm tiết), at least 3, so the voice fills the narrator's time.");
+    expect(raw).not.toContain('never more than');
   });
 
   it('the plain raw prompt is exactly the trained TranslateGemma template (no dubbing sentence)', () => {

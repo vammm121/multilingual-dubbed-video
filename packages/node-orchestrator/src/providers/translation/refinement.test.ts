@@ -34,7 +34,7 @@ describe('buildReviewPrompt', () => {
     expect(prompt).toContain('speech recognition');
     expect(prompt).toContain('a negation dropped or reversed');
     expect(prompt).toContain('never move words, names or meaning from one segment into another');
-    expect(prompt).toMatch(/\[length: about \d+ syllables \(âm tiết\), never more than \d+\]/);
+    expect(prompt).toMatch(/\[length: about \d+ syllables \(âm tiết\), at least \d+, never more than \d+\]/);
     expect(prompt).not.toContain('previous reply was not valid JSON');
   });
 

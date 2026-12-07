@@ -25,6 +25,8 @@ import {
   countSpeechUnits,
   fitBudget,
   fitWindowMs,
+  isVoiceProfileId,
+  languageSpeechRate,
   speechBudget,
   type BudgetUnit,
   type FitBudget,
@@ -38,6 +40,7 @@ export {
   fitBudget,
   fitWindowMs,
   FIT_COMFORT_RATIO,
+  FIT_FLOOR_RATIO,
   GAP_BREATH_MS,
   MAX_GAP_CREDIT_MS,
 } from '@videodubber/shared';
@@ -83,12 +86,21 @@ export function segmentFitBudget(seg: FitTimed, targetLanguage: string, perSecon
   return fitBudget(targetLanguage, windowMs, perSecond);
 }
 
-/** "about 9 syllables (âm tiết), never more than 10" — the range every prompt quotes. */
-export function budgetPhrase(budget: FitBudget, targetLanguage: string): string {
+/**
+ * "about 9 syllables (âm tiết), at least 8, never more than 10" — the range
+ * every prompt quotes. The floor is new (2026-12-07): with a ceiling alone the
+ * models wrote short, the voice ended early and left a hole before every
+ * next line (speechBudget.ts FIT_FLOOR_RATIO). `ceiling: false` drops the
+ * ceiling — continuous narration paces adjacent lines together, so one line
+ * may run a little over, but it must not run short.
+ */
+export function budgetPhrase(budget: FitBudget, targetLanguage: string, opts: { ceiling?: boolean } = {}): string {
   const unit = budgetUnitLabel(budget.unit, targetLanguage);
+  const floor = budget.min < budget.target ? `, at least ${budget.min}` : '';
+  if (opts.ceiling === false) return `about ${budget.target} ${unit}${floor}`;
   return budget.max > budget.target
-    ? `about ${budget.target} ${unit}, never more than ${budget.max}`
-    : `about ${budget.target} ${unit}, never more`;
+    ? `about ${budget.target} ${unit}${floor}, never more than ${budget.max}`
+    : `about ${budget.target} ${unit}${floor}, never more`;
 }
 
 // ---- Voice speaking rates -----------------------------------------------------
@@ -186,9 +198,40 @@ export function mergeSamples(existing: readonly number[], fresh: readonly number
   return all.slice(Math.max(0, all.length - cap));
 }
 
+/**
+ * A rate measured on purpose, before a dub: the voice read a few calibration
+ * lines (see {@link CALIBRATION_LINES}). Kept apart from the dub-clip samples:
+ * it stands in only until those reach {@link MIN_SAMPLES_FOR_RATE}.
+ */
+export interface VoiceCalibration {
+  /** Median units/s of the calibration clips. */
+  perSecond: number;
+  /** Per-clip rates it is the median of. */
+  samples: number[];
+  at: string;
+}
+
+/** Optional calibration side of a {@link VoiceRateBook} (the file book has it; test fakes may not). */
+export interface CalibratingVoiceRateBook extends VoiceRateBook {
+  calibration(key: string): Promise<VoiceCalibration | undefined>;
+  recordCalibration(key: string, rates: readonly number[]): Promise<VoiceCalibration | undefined>;
+}
+
+/** Does this book keep calibrations? */
+export function canCalibrate(book: VoiceRateBook | undefined): book is CalibratingVoiceRateBook {
+  return (
+    book !== undefined &&
+    typeof (book as Partial<CalibratingVoiceRateBook>).calibration === 'function' &&
+    typeof (book as Partial<CalibratingVoiceRateBook>).recordCalibration === 'function'
+  );
+}
+
+/** Fewest calibration clips whose median is trusted. */
+export const MIN_CALIBRATION_SAMPLES = 3;
+
 interface VoiceRateFile {
   version: 1;
-  voices: Record<string, { samples: number[]; updatedAt: string }>;
+  voices: Record<string, { samples: number[]; updatedAt: string; calibration?: VoiceCalibration }>;
 }
 
 /**
@@ -198,7 +241,7 @@ interface VoiceRateFile {
  * provided they share ONE book per file ({@link voiceRateBookFor}): each dub
  * used to get its own instance, whose queue ordered only its own writes.
  */
-export class FileVoiceRateBook implements VoiceRateBook {
+export class FileVoiceRateBook implements CalibratingVoiceRateBook {
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly filePath: string) {}
@@ -239,8 +282,32 @@ export class FileVoiceRateBook implements VoiceRateBook {
     const run = this.queue.then(async () => {
       const file = await this.load();
       const samples = mergeSamples(file.voices[key]?.samples ?? [], rates);
-      file.voices[key] = { samples, updatedAt: new Date().toISOString() };
+      const calibration = file.voices[key]?.calibration;
+      file.voices[key] = { samples, updatedAt: new Date().toISOString(), ...(calibration ? { calibration } : {}) };
       await writeJsonAtomic(this.filePath, file);
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  async calibration(key: string): Promise<VoiceCalibration | undefined> {
+    const file = await this.load();
+    const c = file.voices[key]?.calibration;
+    return c && Number.isFinite(c.perSecond) && c.perSecond > 0 ? c : undefined;
+  }
+
+  /** Keep a calibration (its median), replacing an older one; undefined when the clips were too few. */
+  recordCalibration(key: string, rates: readonly number[]): Promise<VoiceCalibration | undefined> {
+    const clean = rates.filter((r) => Number.isFinite(r) && r > 0);
+    const perSecond = clean.length >= MIN_CALIBRATION_SAMPLES ? robustMedian(clean) : undefined;
+    if (perSecond === undefined) return Promise.resolve(undefined);
+    const calibration: VoiceCalibration = { perSecond, samples: clean, at: new Date().toISOString() };
+    const run = this.queue.then(async () => {
+      const file = await this.load();
+      const entry = file.voices[key];
+      file.voices[key] = { samples: entry?.samples ?? [], updatedAt: new Date().toISOString(), calibration };
+      await writeJsonAtomic(this.filePath, file);
+      return calibration;
     });
     this.queue = run.catch(() => undefined);
     return run;
@@ -266,21 +333,131 @@ export function voiceRateBookFor(configDir: string): FileVoiceRateBook {
 /** The rate to budget a voice with, and where it came from (for the log). */
 export interface ResolvedVoiceRate {
   perSecond?: number;
-  source: 'measured' | 'engine-default' | 'language-default';
+  source: 'measured' | 'calibrated' | 'source-tempo' | 'engine-default' | 'language-default';
 }
 
-/** Measured rate if the voice has enough history, else the engine default, else none (language default). */
+/**
+ * The rate to budget a voice with, best evidence first:
+ *  1. `measured` — the median of its dub clips, once there are
+ *     {@link MIN_SAMPLES_FOR_RATE} of them;
+ *  2. `calibrated` — the calibration lines it read before a dub
+ *     (runner.calibrateVoiceRate);
+ *  3. `source-tempo` — for a CLONED voice only, the engine default scaled by
+ *     how fast the original speaker talks ({@link sourceTempoFactor}): a
+ *     clone copies the pace of its reference, a stock voice does not;
+ *  4. the engine default, else none (the language default).
+ */
 export async function resolveVoiceRate(
   book: VoiceRateBook | undefined,
   ttsProviderId: string | undefined,
   voiceId: string | undefined,
   targetLanguage: string,
+  opts: { sourceTempo?: number } = {},
 ): Promise<ResolvedVoiceRate> {
   if (book && ttsProviderId) {
-    const measured = await book.rate(voiceRateKey(ttsProviderId, voiceId, targetLanguage)).catch(() => undefined);
+    const key = voiceRateKey(ttsProviderId, voiceId, targetLanguage);
+    const measured = await book.rate(key).catch(() => undefined);
     if (measured !== undefined) return { perSecond: measured, source: 'measured' };
+    if (canCalibrate(book)) {
+      const calibrated = await book.calibration(key).catch(() => undefined);
+      if (calibrated) return { perSecond: calibrated.perSecond, source: 'calibrated' };
+    }
   }
   const engine = defaultVoiceRate(ttsProviderId, targetLanguage);
+  if (engine !== undefined && opts.sourceTempo !== undefined && isVoiceProfileId(voiceId)) {
+    return { perSecond: engine * opts.sourceTempo, source: 'source-tempo' };
+  }
   if (engine !== undefined) return { perSecond: engine, source: 'engine-default' };
   return { source: 'language-default' };
+}
+
+// ---- The original speaker's tempo ------------------------------------------------
+
+/** A transcript line with recognizer word timings (AssemblyAI, Whisper words, ...). */
+export interface TimedWordsLine {
+  words?: readonly { word: string; startMs: number; endMs: number; confidence?: number }[];
+}
+
+/** A pause inside a line longer than this is a breath, not speech. */
+const TEMPO_PAUSE_MS = 250;
+/** Fewest words and speech seconds a tempo is computed from. */
+const MIN_TEMPO_WORDS = 20;
+const MIN_TEMPO_SPEECH_MS = 5_000;
+/**
+ * How far the source tempo may move a clone's default rate. The two are in
+ * different units (English words/s, Vietnamese syllables/s) and do not convert;
+ * only the speaker's pace RELATIVE to the language's ordinary pace carries
+ * over, and only partly, so the factor is clamped.
+ */
+export const SOURCE_TEMPO_CLAMP = { min: 0.85, max: 1.35 } as const;
+
+/**
+ * How fast the original speaker talks, from the recognizer's word timings:
+ * units of the source language (words; Chinese/Japanese characters) per second
+ * of SPEECH (pauses over {@link TEMPO_PAUSE_MS} inside a line and every gap
+ * between lines left out). Undefined without enough timed words. Pure.
+ */
+export function sourceSpeechTempo(lines: readonly TimedWordsLine[], sourceLanguage: string): number | undefined {
+  let units = 0;
+  let speechMs = 0;
+  for (const line of lines) {
+    const words = (line.words ?? []).filter((w) => Number.isFinite(w.startMs) && Number.isFinite(w.endMs) && w.endMs >= w.startMs);
+    if (words.length === 0) continue;
+    units += countSpeechUnits(words.map((w) => w.word).join(' '), sourceLanguage);
+    let at = words[0]!.startMs;
+    let span = 0;
+    for (const w of words) {
+      const gap = w.startMs - at;
+      span += (gap > TEMPO_PAUSE_MS ? 0 : Math.max(0, gap)) + (w.endMs - w.startMs);
+      at = w.endMs;
+    }
+    speechMs += span;
+  }
+  if (units < MIN_TEMPO_WORDS || speechMs < MIN_TEMPO_SPEECH_MS) return undefined;
+  return units / (speechMs / 1000);
+}
+
+/**
+ * The speaker's pace relative to their language's ordinary pace
+ * (@videodubber/shared languageSpeechRate), clamped to
+ * {@link SOURCE_TEMPO_CLAMP}: the prior a cloned voice's rate is scaled by
+ * until the voice has been calibrated. Undefined without a tempo. Pure.
+ */
+export function sourceTempoFactor(lines: readonly TimedWordsLine[], sourceLanguage: string): number | undefined {
+  const tempo = sourceSpeechTempo(lines, sourceLanguage);
+  if (tempo === undefined) return undefined;
+  const ordinary = languageSpeechRate(sourceLanguage).perSecond;
+  return Math.min(SOURCE_TEMPO_CLAMP.max, Math.max(SOURCE_TEMPO_CLAMP.min, tempo / ordinary));
+}
+
+// ---- Calibration lines -------------------------------------------------------------
+
+/**
+ * What a voice reads to be calibrated before its first dub: ordinary spoken
+ * sentences of 12-16 units, narration and dialogue mixed, no names or numbers
+ * (an engine reads those at its own pace). Measured on dub clips alone, a new
+ * clone was budgeted at the engine default for its first 12 clips: on the
+ * 2026-12-07 short (VieNeu clone of a fast narrator) that was every line of
+ * the dub.
+ */
+export const CALIBRATION_LINES: Readonly<Record<string, readonly string[]>> = {
+  vi: [
+    'Sáng hôm ấy trời còn mờ sương, cả ngôi làng vẫn chìm trong im lặng.',
+    'Anh ấy đứng lặng một lúc lâu rồi mới quay sang hỏi người bạn bên cạnh.',
+    'Không ai ngờ rằng chỉ một quyết định nhỏ lại thay đổi mọi thứ về sau.',
+    'Chúng ta phải đi ngay bây giờ, nếu chậm thêm chút nữa thì sẽ không kịp.',
+    'Cô ấy mỉm cười, nhẹ nhàng đặt chiếc cốc xuống bàn rồi bắt đầu kể chuyện.',
+  ],
+  en: [
+    'That morning the whole village was still quiet under a thin layer of fog.',
+    'He stood there for a long moment before he finally turned to his friend.',
+    'Nobody expected that one small decision would end up changing everything.',
+    'We have to leave right now, because if we wait any longer we will be too late.',
+    'She smiled, set the cup down on the table, and slowly began to tell the story.',
+  ],
+};
+
+/** The calibration lines for a language, when there are any. */
+export function calibrationLinesFor(targetLanguage: string): readonly string[] | undefined {
+  return CALIBRATION_LINES[baseLanguage(targetLanguage)];
 }

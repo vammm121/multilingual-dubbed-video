@@ -142,7 +142,7 @@ import {
   translationReportPath,
   type TranslationReport,
 } from './providers/translation/dubPasses.js';
-import { fitWindowMs, resolveVoiceRate, voiceRateBookFor } from './providers/translation/speechFit.js';
+import { fitWindowMs, resolveVoiceRate, sourceTempoFactor, voiceRateBookFor } from './providers/translation/speechFit.js';
 import { PipelineRunner, type GpuBreak, type RunnerDeps } from './pipeline/runner.js';
 import type { SpeechMapService } from './pipeline/speechMap.js';
 import type { ProjectStore } from './workspace/projectStore.js';
@@ -2353,11 +2353,15 @@ export class LocalJobOrchestrator implements JobOrchestrator {
     const exists = async (p: string): Promise<boolean> =>
       fsp.stat(p).then((s) => s.isFile() && s.size > 0, () => false);
     // The pace the pipeline budgets this project's lines at (speechFit.ts).
+    // Same evidence order as the pipeline's (runner.speechRateFor): the source
+    // tempo is a cloned voice's prior until it is measured or calibrated.
+    const sourceTempo = sourceTempoFactor(segments, project.settings.sourceLanguage);
     const rate = await resolveVoiceRate(
       voiceRateBookFor(this.deps.config.configDir),
       project.settings.ttsProviderId,
       project.settings.ttsVoiceId,
       project.settings.targetLanguage,
+      sourceTempo !== undefined ? { sourceTempo } : {},
     ).catch(() => undefined);
 
     return {

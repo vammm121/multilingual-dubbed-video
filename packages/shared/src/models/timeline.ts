@@ -63,7 +63,7 @@ export interface TimelineDocument {
    * the engine's default. Lines are budgeted at this pace everywhere (the
    * pipeline's prompts, the editor, the MCP server). Absent = the language default.
    */
-  speechRate?: { perSecond: number; source: 'measured' | 'engine-default' };
+  speechRate?: { perSecond: number; source: 'measured' | 'calibrated' | 'source-tempo' | 'engine-default' };
 }
 
 /** GET /projects/:id/waveform — the original audio's envelope. */
