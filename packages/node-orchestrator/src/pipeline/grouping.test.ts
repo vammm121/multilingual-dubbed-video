@@ -243,3 +243,37 @@ describe('isContinuousNarration', () => {
     expect(isContinuousNarration([seg('seg_1', 0, 1000, 'one', 'A')])).toBe(false);
   });
 });
+
+describe('planSynthesisGroups — a cap never closes a group mid-sentence', () => {
+  it('gives the unfinished sentence to the next group (narrated short, 2026-12-07)', () => {
+    // maxSegments 3 would close the first group after "…đến mức cả", the rest
+    // of the sentence ("pháo đài nghe thấy.") starting the next clip.
+    const segments = [
+      seg('seg_1', 0, 1000, 'Rồi anh tết dây thành một dây.', 'A'),
+      seg('seg_2', 1100, 2000, 'Một lính định chạm vào,', 'A'),
+      seg('seg_3', 2100, 3000, 'liền bị anh tát mạnh đến mức cả', 'A'),
+      seg('seg_4', 3100, 3500, 'pháo đài nghe thấy.', 'A'),
+      seg('seg_5', 3600, 4500, 'Đêm đó mưa như trút.', 'A'),
+    ];
+    const groups = planSynthesisGroups(segments, { maxSegments: 3 });
+    expect(groups.map((g) => g.segmentIds)).toEqual([['seg_1'], ['seg_2', 'seg_3', 'seg_4'], ['seg_5']]);
+    expect(groups[1]!.text).toBe('Một lính định chạm vào, liền bị anh tát mạnh đến mức cả pháo đài nghe thấy.');
+    expect(groups[1]!.startMs).toBe(1100);
+    expect(groups[0]!.endMs).toBe(1000);
+  });
+
+  it('closes where it is when no member ends a sentence or clause', () => {
+    const segments = Array.from({ length: 5 }, (_, i) => seg(`seg_${i}`, i * 1000, i * 1000 + 900, 'words without end', 'A'));
+    const groups = planSynthesisGroups(segments, { maxSegments: 3 });
+    expect(groups.map((g) => g.segmentIds.length)).toEqual([3, 2]);
+  });
+
+  it('does not move members across a speaker change or a long pause', () => {
+    const segments = [
+      seg('seg_1', 0, 1000, 'One.', 'A'),
+      seg('seg_2', 1100, 2000, 'two', 'A'),
+      seg('seg_3', 2100, 3000, 'three', 'B'),
+    ];
+    expect(planSynthesisGroups(segments, { maxSegments: 3 }).map((g) => g.segmentIds)).toEqual([['seg_1', 'seg_2'], ['seg_3']]);
+  });
+});

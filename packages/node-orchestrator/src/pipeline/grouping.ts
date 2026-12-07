@@ -136,57 +136,112 @@ export function planSynthesisGroups(
   const enabled = opts?.enabled !== false;
   const o = resolveGroupingOptions(opts);
   const groups: SynthesisGroup[] = [];
-  /** The previous segment appended (tail of the last group), for gap/speaker checks. */
-  let prev: GroupableSegmentInput | undefined;
+  /** Each group's members (parallel to `groups`), for the sentence-aware cut. */
+  const members: GroupableSegmentInput[][] = [];
+
+  const open = (seg: GroupableSegmentInput): void => {
+    groups.push({
+      id: seg.id,
+      segmentIds: [seg.id],
+      text: seg.text.trim(),
+      startMs: seg.startMs,
+      endMs: seg.endMs,
+      ...(seg.speakerId ? { speakerId: seg.speakerId } : {}),
+      ...(seg.voiceId ? { voiceId: seg.voiceId } : {}),
+      ...(rateForGroup(seg) !== 1 ? { speakingRate: rateForGroup(seg) } : {}),
+    });
+    members.push([seg]);
+  };
+  const append = (seg: GroupableSegmentInput): void => {
+    const last = groups[groups.length - 1]!;
+    last.segmentIds.push(seg.id);
+    // Space-join: whisper splits sentences across cues WITHOUT punctuation, so
+    // a plain space lets the TTS engine read the group as one flowing sentence
+    // (adding punctuation here would reintroduce the very pause we're removing).
+    last.text = `${last.text} ${seg.text.trim()}`;
+    last.endMs = seg.endMs;
+    members[members.length - 1]!.push(seg);
+  };
+  /** Whether `seg` can follow `prev` in one utterance at all (caps aside). */
+  const continues = (prev: GroupableSegmentInput, seg: GroupableSegmentInput): boolean =>
+    seg.text.trim().length > 0 &&
+    prev.text.trim().length > 0 &&
+    // Speaker continuity: never merge across (known) speaker changes.
+    prev.speakerId === seg.speakerId &&
+    // One utterance is ONE engine call with ONE voice and ONE rate, so a
+    // per-line override the user set in the editor must start a new group —
+    // otherwise the override would be silently applied to (or lost from) its
+    // neighbours when they are spoken together.
+    prev.voiceId === seg.voiceId &&
+    sameRate(prev, seg) &&
+    // Gap in [0, maxGapMs]; a negative gap (overlap) breaks the group.
+    seg.startMs - prev.endMs >= 0 &&
+    seg.startMs - prev.endMs <= o.maxGapMs;
+  /** Whether the last group still has room for `seg` (the size caps). */
+  const fits = (seg: GroupableSegmentInput): boolean => {
+    const last = groups[groups.length - 1]!;
+    return (
+      last.segmentIds.length < o.maxSegments &&
+      last.text.length + 1 + seg.text.trim().length <= o.maxChars &&
+      seg.endMs - last.startMs <= o.maxWindowMs
+    );
+  };
 
   for (const seg of segments) {
-    const text = seg.text.trim();
-    const last = groups[groups.length - 1];
-
-    const canJoin =
-      enabled &&
-      last !== undefined &&
-      prev !== undefined &&
-      text.length > 0 &&
-      last.text.length > 0 &&
-      // Speaker continuity: never merge across (known) speaker changes.
-      prev.speakerId === seg.speakerId &&
-      // One utterance is ONE engine call with ONE voice and ONE rate, so a
-      // per-line override the user set in the editor must start a new group —
-      // otherwise the override would be silently applied to (or lost from) its
-      // neighbours when they are spoken together.
-      prev.voiceId === seg.voiceId &&
-      sameRate(prev, seg) &&
-      // Gap in [0, maxGapMs]; a negative gap (overlap) breaks the group.
-      seg.startMs - prev.endMs >= 0 &&
-      seg.startMs - prev.endMs <= o.maxGapMs &&
-      last.segmentIds.length < o.maxSegments &&
-      last.text.length + 1 + text.length <= o.maxChars &&
-      seg.endMs - last.startMs <= o.maxWindowMs;
-
-    if (canJoin && last) {
-      last.segmentIds.push(seg.id);
-      // Space-join: whisper splits sentences across cues WITHOUT punctuation, so
-      // a plain space lets the TTS engine read the group as one flowing sentence
-      // (adding punctuation here would reintroduce the very pause we're removing).
-      last.text = `${last.text} ${text}`;
-      last.endMs = seg.endMs;
-    } else {
-      groups.push({
-        id: seg.id,
-        segmentIds: [seg.id],
-        text,
-        startMs: seg.startMs,
-        endMs: seg.endMs,
-        ...(seg.speakerId ? { speakerId: seg.speakerId } : {}),
-        ...(seg.voiceId ? { voiceId: seg.voiceId } : {}),
-        ...(rateForGroup(seg) !== 1 ? { speakingRate: rateForGroup(seg) } : {}),
-      });
+    const tail = members[members.length - 1];
+    const prev = tail?.[tail.length - 1];
+    const joinable = enabled && prev !== undefined && continues(prev, seg);
+    if (joinable && fits(seg)) {
+      append(seg);
+      continue;
     }
-    prev = seg;
+    // A cap closes the group. Where it closes is where the voice resets its
+    // intonation, so it must not be mid-sentence: a narrated short (en→vi,
+    // 2026-12-07) had its clips end on "…tát mạnh đến mức cả" and
+    // "…bay khắp nơi, nhưng", the next clip starting with the rest of the
+    // sentence — a sentence-final fall in the middle of a sentence, then a
+    // fresh start. So the group gives its trailing members back to the next
+    // one, down to its last member that ends a sentence (else a clause), when
+    // it has one before its end.
+    if (joinable && tail && tail.length > 1 && !endsSentence(tail[tail.length - 1]!.text)) {
+      const keep = lastBoundary(tail);
+      if (keep > 0 && keep < tail.length) {
+        const moved = tail.slice(keep);
+        groups.pop();
+        members.pop();
+        tail.slice(0, keep).forEach((m, i) => (i === 0 ? open(m) : append(m)));
+        moved.forEach((m, i) => (i === 0 ? open(m) : append(m)));
+        if (fits(seg)) append(seg);
+        else open(seg);
+        continue;
+      }
+    }
+    open(seg);
   }
 
   return groups;
+}
+
+const SENTENCE_END = /[.!?。！？…]["'”’)\]]*$/;
+const CLAUSE_END = /[,;:，；：、—–]["'”’)\]]*$/;
+
+/** Whether a line's text ends a sentence. */
+function endsSentence(text: string): boolean {
+  return SENTENCE_END.test(text.trim());
+}
+
+/**
+ * How many leading members to keep in a group being closed: up to and with its
+ * last member ending a sentence, else its last ending a clause; 0 when none
+ * does (the group is then closed where it is).
+ */
+function lastBoundary(group: readonly GroupableSegmentInput[]): number {
+  for (const re of [SENTENCE_END, CLAUSE_END]) {
+    for (let i = group.length - 2; i >= 0; i -= 1) {
+      if (re.test(group[i]!.text.trim())) return i + 1;
+    }
+  }
+  return 0;
 }
 
 /** A subtitle cue retimed to when the dub voice actually speaks it. */
