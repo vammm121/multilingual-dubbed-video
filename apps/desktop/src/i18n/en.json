@@ -1820,7 +1820,8 @@
       "video": "Choose a video above to continue.",
       "languages": "Choose the language spoken in the video and the language to dub it into.",
       "voice": "Wait until the voice has finished downloading.",
-      "series-ai": "Choose the AI that plans the parts (Split into parts), or install the built-in Gemma chat model in Settings → Engines."
+      "series-ai": "Choose the AI that plans the parts (Split into parts), or install the built-in Gemma chat model in Settings → Engines.",
+      "voice-consent": "Tick “I may use the voice in this video” under Dub with the voice of the person in the video, or untick that box."
     },
     "leave": {
       "creating-title": "Leave while the project is being created?",
@@ -1891,7 +1892,19 @@
     "use-burned-in": "Use the subtitles burned into the picture as the transcript",
     "use-burned-in-hint": "For a video whose own subtitles are drawn into the picture (most Chinese dramas): the app reads them as text on this computer and makes each one a line, timed by when it shows, instead of transcribing the speech. Names and wording are the video's own. Reads Chinese and English subtitles, in a few minutes per hour of video. Where a long stretch has speech but no subtitle, speech-to-text transcribes it, and a warning says how much. If they cannot be read, the speech is transcribed as usual and a warning says why.",
     "ocr-install": "Install the subtitle reader (~250 MB)",
-    "ocr-installing": "Installing the subtitle reader…"
+    "ocr-installing": "Installing the subtitle reader…",
+    "voice-from-video": {
+      "label": "Dub with the voice of the person in the video",
+      "hint": "Right after speech-to-text, before translating, the app makes a voice from the clearest 8–15 seconds of speech in this video (VieNeu-TTS 3.8, on this computer) and dubs the whole video with it. The lines are sized for that voice's own pace, so there is no dub with a stock voice first and no second translation. One voice for the whole video: best for a video with one speaker.",
+      "consent": "I confirm the statement above",
+      "install": "Needs the VieNeu-TTS 3.8 voice engine. Install it in Voices, then come back.",
+      "install-link": "Open Voices",
+      "language": "VieNeu-TTS 3.8 speaks {{langs}} only: choose that as the dub language to use the voice of the person in the video.",
+      "fallback": "If the voice cannot be made (too little clear speech, the engine busy), the dub goes on with the voice chosen below, and says so.",
+      "made": "Made from this video: {{name}}",
+      "pending": "Made in the next dub, before translating",
+      "status-title": "Voice of the person in the video"
+    }
   },
   "status": {
     "created": "Created",
@@ -2706,7 +2719,8 @@
     "speech-map-failed-gaps": "Where speech is in the audio could not be measured ({{reason}}), so the stretches the video's own subtitles leave without a line were not transcribed. Run speech-to-text again, or transcribe those stretches again by hand.",
     "speech-map-failed-checks": "Where speech is in the audio could not be measured, so the speech-to-text checks that need it (lines written over silence) were skipped.",
     "ad-tail": "From {{from}} to the end ({{end}}) the same advert banner stays on the picture: speech-to-text stopped there, so the advert is not dubbed. To dub the whole video, turn off “Stop where an advert tail begins” and redo from speech-to-text.",
-    "ad-tail-series": "From {{from}} to the end ({{end}}) the same advert banner stays on the picture: speech-to-text stopped there and the series ends there, so the advert is not dubbed. To dub the whole video, turn off “Stop where an advert tail begins” and redo the series from speech-to-text."
+    "ad-tail-series": "From {{from}} to the end ({{end}}) the same advert banner stays on the picture: speech-to-text stopped there and the series ends there, so the advert is not dubbed. To dub the whole video, turn off “Stop where an advert tail begins” and redo the series from speech-to-text.",
+    "voice-from-video-failed": "The voice of the person in the video could not be made ({{reason}}): the dub used the voice chosen in New project. Make it in Project → Copy the speaker's voice…, then redo from translation."
   },
   "diagnostics": {
     "heading": "Diagnostics",

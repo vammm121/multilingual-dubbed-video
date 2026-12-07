@@ -201,6 +201,57 @@
           </p>
         </fieldset>
 
+        <!-- The voice of the person in the video, made inside the first dub
+             (settings.voiceFromVideo): outside More options, since it decides
+             the voice before anything is translated. Hidden where VieNeu-TTS
+             3.8 is not offered; locked, with the reason, where it cannot
+             make the voice yet. -->
+        @if (voiceFromVideoAvailability() !== 'hidden') {
+          <fieldset class="voice-from-video">
+            <label class="check-row">
+              <input
+                type="checkbox"
+                name="voiceFromVideo"
+                [ngModel]="voiceFromVideoWanted() && voiceFromVideoAvailability() === 'ready'"
+                (ngModelChange)="setVoiceFromVideoWanted($event)"
+                [disabled]="voiceFromVideoAvailability() !== 'ready'"
+              />
+              <span>{{ 'wizard.voice-from-video.label' | translate }}</span>
+            </label>
+            <p class="hint muted">{{ 'wizard.voice-from-video.hint' | translate }}</p>
+            @switch (voiceFromVideoAvailability()) {
+              @case ('install') {
+                <p class="hint">
+                  {{ 'wizard.voice-from-video.install' | translate }}
+                  <a [routerLink]="busy() ? null : '/voices'" [queryParams]="voicesLink()" [attr.aria-disabled]="busy() || null">{{
+                    'wizard.voice-from-video.install-link' | translate
+                  }}</a>
+                </p>
+              }
+              @case ('language') {
+                <p class="hint">{{ 'wizard.voice-from-video.language' | translate: { langs: cloneEngineLanguages() } }}</p>
+              }
+              @case ('ready') {
+                @if (voiceFromVideoWanted()) {
+                  <!-- The same source-video declaration as Copy the speaker's
+                       voice… in the editor (voices/consent.ts), kept with the voice. -->
+                  <blockquote class="statement">{{ voiceFromVideoStatement() }}</blockquote>
+                  <label class="check-row">
+                    <input
+                      type="checkbox"
+                      name="voiceFromVideoConsent"
+                      [ngModel]="voiceFromVideoAccepted()"
+                      (ngModelChange)="voiceFromVideoAccepted.set($event)"
+                    />
+                    <span>{{ 'wizard.voice-from-video.consent' | translate }}</span>
+                  </label>
+                  <p class="hint muted">{{ 'wizard.voice-from-video.fallback' | translate }}</p>
+                }
+              }
+            }
+          </fieldset>
+        }
+
         <div class="field">
           <label for="projName">{{ 'wizard.project-name' | translate }}</label>
           <input
@@ -1045,6 +1096,9 @@
             }
             @case ('series-ai') {
               <span id="continueWhy" class="hint warn-text" role="status">{{ 'wizard.continue-why.series-ai' | translate }}</span>
+            }
+            @case ('voice-consent') {
+              <span id="continueWhy" class="hint warn-text" role="status">{{ 'wizard.continue-why.voice-consent' | translate }}</span>
             }
             @default {
               <span class="hint">{{ 'wizard.workspace-note' | translate }}</span>

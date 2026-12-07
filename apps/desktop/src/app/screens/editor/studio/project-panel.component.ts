@@ -106,6 +106,17 @@ export class ProjectPanelComponent implements OnInit, OnDestroy {
   );
   /** Voices made from this project's video (they live and die with it). */
   protected readonly projectVoices = signal<VoiceProfile[]>([]);
+  /**
+   * The voice of the person in the video, asked for in New project
+   * (settings.voiceFromVideo): made by the dub before translating, or still
+   * to be made by the next one. Null: not asked for.
+   */
+  protected readonly voiceFromVideoStatus = computed(() => {
+    const v = this.store.project()?.settings.voiceFromVideo;
+    if (!v) return null;
+    if (!v.profileId) return { made: false, name: '' };
+    return { made: true, name: this.projectVoices().find((p) => p.id === v.profileId)?.name ?? v.profileId };
+  });
   protected readonly playingVoice = signal<string | null>(null);
   private audio: HTMLAudioElement | null = null;
 

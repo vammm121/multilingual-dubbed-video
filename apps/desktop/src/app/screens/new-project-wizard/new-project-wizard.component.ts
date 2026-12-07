@@ -56,6 +56,8 @@ import type {
   ProjectSettings,
   RenderQuality,
   SubtitleExportMode,
+  VoiceConsentStatements,
+  VoiceEngineState,
   VoiceLibraryItem,
 } from '../../core/models';
 import type { PiperVoiceInfo, ProviderInfo, ProvidersResponse, RunPreflightProvider } from '../../core/models/setup';
@@ -88,6 +90,8 @@ import {
   presetSplitsOver,
   seriesDraftFromPreset,
   seriesRequestOf,
+  voiceFromVideoAvailability,
+  voiceFromVideoSetting,
   type LeaveWarning,
 } from './wizard-form';
 
@@ -366,6 +370,8 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     const engines = await this.ipc.getEngines().catch(() => null);
     if (this.destroyed) return;
     if (engines) this.installedPacks.set(new Set(engines.installed.map((p) => p.id)));
+    // VieNeu-TTS 3.8 installed meanwhile: the voice from the video unlocks.
+    void this.loadVoiceFromVideo();
     for (const [packId, pending] of [...this.afterInstall]) {
       if (this.activity.engine(packId)?.state === 'failed') {
         this.afterInstall.delete(packId);
@@ -551,9 +557,81 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     return (
       (this.joinOn() ? this.joinWhy() === null : this.inputVideoPath().trim().length > 0) &&
       s.sourceLanguage.length > 0 &&
-      s.targetLanguage.length > 0
+      s.targetLanguage.length > 0 &&
+      // Ticked without its declaration: the server would refuse the project.
+      !(this.voiceFromVideoWanted() && !this.voiceFromVideoAccepted() && this.voiceFromVideoAvailability() === 'ready')
     );
   });
+
+  // -------- the voice of the person in the video (settings.voiceFromVideo) --------
+
+  /** The cloning engine (VieNeu-TTS 3.8) as this computer has it; null until asked. */
+  protected readonly cloneEngine = signal<VoiceEngineState | null>(null);
+  /** The declarations, in the app's language; the source-video one is shown here. */
+  protected readonly voiceConsent = signal<VoiceConsentStatements | null>(null);
+  /** "Dub with the voice of the person in the video" is ticked. */
+  protected readonly voiceFromVideoWanted = signal(false);
+  /** Its declaration is ticked (asked again whenever the box is ticked again). */
+  protected readonly voiceFromVideoAccepted = signal(false);
+  protected readonly voiceFromVideoAvailability = computed(() =>
+    voiceFromVideoAvailability(this.cloneEngine(), this.settings().targetLanguage),
+  );
+  protected readonly voiceFromVideoStatement = computed(() => this.voiceConsent()?.statements['source-video'] ?? '');
+  /** The languages the cloning engine speaks, by name, for the lock's reason. */
+  protected readonly cloneEngineLanguages = computed(() =>
+    (this.cloneEngine()?.languages ?? []).map((l) => languageName(l, this.translate.locale())).join(', '),
+  );
+
+  /**
+   * The setting follows the two boxes and the engine: only sent with its
+   * declaration, and only while the voice can be made (a preset applied, a
+   * language changed, keeps it right). Nothing is decided before the engine
+   * was asked about, so a restored form keeps its choice.
+   */
+  private readonly _syncVoiceFromVideo = effect(() => {
+    if (!this.cloneEngine() || !this.voiceConsent()) return;
+    const value = voiceFromVideoSetting({
+      wanted: this.voiceFromVideoWanted(),
+      accepted: this.voiceFromVideoAccepted(),
+      availability: this.voiceFromVideoAvailability(),
+      statementVersion: this.voiceConsent()?.version,
+      statementText: this.voiceFromVideoStatement(),
+      locale: this.translate.locale(),
+    });
+    untracked(() => {
+      const current = this.settings().voiceFromVideo;
+      const same =
+        current?.consent.statementVersion === value?.consent.statementVersion && current?.locale === value?.locale && !current === !value;
+      if (!same) this.patchSettings('voiceFromVideo', value);
+    });
+  });
+
+  protected setVoiceFromVideoWanted(on: boolean): void {
+    this.voiceFromVideoWanted.set(on);
+    // Ticked again: the declaration is read again.
+    if (!on) this.voiceFromVideoAccepted.set(false);
+  }
+
+  /**
+   * Ask the voices service what the cloning engine is here, and the
+   * declaration's current text. A draft that held the choice keeps it while
+   * its declaration is still the current one; else it is asked again.
+   */
+  private async loadVoiceFromVideo(): Promise<void> {
+    try {
+      const [engines, consent] = await Promise.all([this.ipc.voiceEngines(), this.ipc.voiceConsent(this.translate.locale())]);
+      if (this.destroyed) return;
+      const kept = this.settings().voiceFromVideo;
+      if (kept && !this.voiceFromVideoWanted()) {
+        this.voiceFromVideoWanted.set(true);
+        this.voiceFromVideoAccepted.set(kept.consent.statementVersion === consent.version);
+      }
+      this.voiceConsent.set(consent);
+      this.cloneEngine.set(engines.find((e) => e.id === 'vieneu' && e.cloning) ?? null);
+    } catch {
+      // The voices service is down: the choice is simply not offered.
+    }
+  }
 
   /** Why Continue is not available yet, said beside it (null: it is). */
   protected readonly continueBlocker = computed(() =>
@@ -564,6 +642,8 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
       targetLanguage: this.settings().targetLanguage,
       voiceDownloading: this.voiceDownloading(),
       seriesWithoutAi: this.splitSeries() && this.seriesAiReady().length > 0 && !this.seriesAi(),
+      voiceConsentMissing:
+        this.voiceFromVideoWanted() && !this.voiceFromVideoAccepted() && this.voiceFromVideoAvailability() === 'ready',
     }),
   );
 
@@ -616,6 +696,7 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
 
     void this.loadLanguages();
     this.initialization = this.init(kept !== null);
+    void this.loadVoiceFromVideo();
     void this.loadPresets();
     void this.ipc.listBrandKit().then((a) => this.brandAssets.set(a), () => undefined);
     void this.loadSeriesAi();

@@ -16,6 +16,8 @@ import {
   seriesDraftFromPreset,
   seriesLengthOf,
   seriesRequestOf,
+  voiceFromVideoAvailability,
+  voiceFromVideoSetting,
   type DraftForm,
   type LeaveState,
 } from './wizard-form';
@@ -217,6 +219,47 @@ describe('continueBlocker', () => {
   it('waits for the AI that plans the parts when the video is to be split: none is picked for the user', () => {
     expect(continueBlocker({ ...f, seriesWithoutAi: true })).toBe('series-ai');
     expect(continueBlocker({ ...f, seriesWithoutAi: false })).toBeNull();
+  });
+});
+
+describe('the voice of the person in the video', () => {
+  const vieneu = { available: true, installed: true, languages: ['vi'] };
+  const f = { videoPath: 'D:\\a.mp4', sourceLanguage: 'en-US', targetLanguage: 'vi-VN', voiceDownloading: false };
+
+  it('is hidden where the cloning engine is not offered, locked while it is not installed or does not speak the language', () => {
+    expect(voiceFromVideoAvailability(null, 'vi-VN')).toBe('hidden');
+    expect(voiceFromVideoAvailability({ ...vieneu, available: false }, 'vi-VN')).toBe('hidden');
+    expect(voiceFromVideoAvailability({ ...vieneu, installed: false }, 'vi-VN')).toBe('install');
+    expect(voiceFromVideoAvailability(vieneu, 'ja-JP')).toBe('language');
+    expect(voiceFromVideoAvailability(vieneu, 'vi-VN')).toBe('ready');
+  });
+
+  it('is sent only with its declaration, and only when the voice can be made', () => {
+    const base = { wanted: true, accepted: true, availability: 'ready' as const, statementVersion: '2026-11-01', statementText: 'Tôi có quyền…', locale: 'vi' };
+    expect(voiceFromVideoSetting(base)).toMatchObject({ consent: { relation: 'source-video', statementVersion: '2026-11-01' }, locale: 'vi' });
+    expect(voiceFromVideoSetting({ ...base, locale: 'en' })?.locale).toBe('en');
+    expect(voiceFromVideoSetting({ ...base, accepted: false })).toBeUndefined();
+    expect(voiceFromVideoSetting({ ...base, wanted: false })).toBeUndefined();
+    expect(voiceFromVideoSetting({ ...base, availability: 'install' })).toBeUndefined();
+    expect(voiceFromVideoSetting({ ...base, statementVersion: undefined })).toBeUndefined();
+  });
+
+  it('holds Continue until the declaration is ticked, said beside it in both languages', () => {
+    expect(continueBlocker({ ...f, voiceConsentMissing: true })).toBe('voice-consent');
+    expect(continueBlocker({ ...f, voiceConsentMissing: false })).toBeNull();
+    for (const key of [
+      'wizard.continue-why.voice-consent',
+      'wizard.voice-from-video.label',
+      'wizard.voice-from-video.hint',
+      'wizard.voice-from-video.consent',
+      'wizard.voice-from-video.install',
+      'wizard.voice-from-video.language',
+      'wizard.voice-from-video.fallback',
+      'warning.voice-from-video-failed',
+    ]) {
+      expect(typeof lookup(en as Tree, key), `en ${key}`).toBe('string');
+      expect(typeof lookup(vi as Tree, key), `vi ${key}`).toBe('string');
+    }
   });
 });
 

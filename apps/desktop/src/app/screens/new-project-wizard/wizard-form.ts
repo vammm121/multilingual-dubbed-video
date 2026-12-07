@@ -152,7 +152,7 @@ export function isNamedFolder(dir: string | null | undefined): boolean {
  * a long form, with the reason (an empty video field) at the top of it, was a
  * button that "did nothing" (UX audit, 2026-11-21).
  */
-export type ContinueBlocker = 'video' | 'languages' | 'voice' | 'series-ai';
+export type ContinueBlocker = 'video' | 'languages' | 'voice' | 'series-ai' | 'voice-consent';
 
 export function continueBlocker(f: {
   videoPath: string;
@@ -161,6 +161,8 @@ export function continueBlocker(f: {
   voiceDownloading: boolean;
   /** "Split into parts" is on without an AI chosen to plan the cuts. */
   seriesWithoutAi?: boolean;
+  /** "Dub with the voice of the person in the video" is ticked, its declaration not. */
+  voiceConsentMissing?: boolean;
 }): ContinueBlocker | null {
   if (!f.videoPath.trim()) return 'video';
   // A preset saved without a source language leaves it empty.
@@ -168,7 +170,56 @@ export function continueBlocker(f: {
   if (f.voiceDownloading) return 'voice';
   // Split into parts with no AI chosen used to make a whole project, without a word.
   if (f.seriesWithoutAi) return 'series-ai';
+  // The voice is made inside the dub: without the declaration the server
+  // refuses the project, so it is asked for here, beside the box.
+  if (f.voiceConsentMissing) return 'voice-consent';
   return null;
+}
+
+/**
+ * Whether "Dub with the voice of the person in the video" can be ticked:
+ * hidden where the cloning engine (VieNeu-TTS 3.8) is not offered on this
+ * computer; locked, with the reason, while it is not installed or does not
+ * speak the dub's language.
+ */
+export type VoiceFromVideoAvailability = 'hidden' | 'install' | 'language' | 'ready';
+
+export function voiceFromVideoAvailability(
+  engine: { available: boolean; installed: boolean; languages: readonly string[] } | null,
+  targetLanguage: string,
+): VoiceFromVideoAvailability {
+  if (!engine?.available) return 'hidden';
+  if (!engine.installed) return 'install';
+  const base = (targetLanguage.split('-')[0] ?? '').toLowerCase();
+  if (!engine.languages.includes(base)) return 'language';
+  return 'ready';
+}
+
+/**
+ * The setting New project sends: only when the box AND its declaration are
+ * ticked and the engine can make the voice. The server checks the statement's
+ * version and keeps its own record of it (voices/voiceFromVideo.ts).
+ */
+export function voiceFromVideoSetting(f: {
+  wanted: boolean;
+  accepted: boolean;
+  availability: VoiceFromVideoAvailability;
+  statementVersion: string | undefined;
+  statementText: string;
+  locale: string;
+  now?: Date;
+}): ProjectSettings['voiceFromVideo'] {
+  if (!f.wanted || !f.accepted || f.availability !== 'ready' || !f.statementVersion) return undefined;
+  return {
+    consent: {
+      relation: 'source-video',
+      statementVersion: f.statementVersion,
+      statementText: f.statementText,
+      acceptedAt: (f.now ?? new Date()).toISOString(),
+      method: 'declaration',
+    },
+    locale: f.locale === 'en' ? 'en' : 'vi',
+  };
 }
 
 /** What the form is doing as the user leaves it. */

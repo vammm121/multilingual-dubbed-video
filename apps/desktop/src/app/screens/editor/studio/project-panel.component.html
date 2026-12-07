@@ -274,6 +274,13 @@
             </button>
           </div>
           <p class="hint">{{ 'editor.voice-from-video-hint' | translate }}</p>
+          @if (voiceFromVideoStatus(); as vfv) {
+            <!-- Asked for in New project: made inside the dub, before translating. -->
+            <p class="hint" role="status">
+              <strong>{{ 'wizard.voice-from-video.status-title' | translate }}:</strong>
+              {{ vfv.made ? ('wizard.voice-from-video.made' | translate: { name: vfv.name }) : ('wizard.voice-from-video.pending' | translate) }}
+            </p>
+          }
           @if (projectVoices().length > 0) {
             <ul class="project-voices" [attr.aria-label]="'editor.project-voices' | translate">
               @for (v of projectVoices(); track v.id) {

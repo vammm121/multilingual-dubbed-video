@@ -37,8 +37,29 @@ My voices; deleting removes the recording, the voice data and the statement.
 
 ## The voice of the person in the video
 
-The dub can sound like the person speaking in the original video. Both ways
-need the project's audio, so the dub must have reached speech-to-text once.
+The dub can sound like the person speaking in the original video. Choose it in
+**New project**, and the first dub already speaks with that voice; or make it
+later from the editor, once the dub has reached speech-to-text.
+
+- **From the first dub (New project):** under the languages, tick **Dub with the
+  voice of the person in the video**, read the statement and tick **I confirm
+  the statement above** (Continue waits for it). Right after speech-to-text,
+  before anything is translated, the dub makes a voice of the clearest 8–15
+  seconds of speech in the whole track (as **Copy the speaker's voice…** below,
+  music taken out of just that part when separation is installed), keeps it in
+  the project, and makes it the project voice. The voice's pace is then
+  measured (5 calibration lines) and the lines are translated to fit it — so
+  there is no dub with a stock voice first and no second translation. One voice
+  for the whole video. The box is hidden where VieNeu-TTS 3.8 is not offered,
+  and locked (with the reason) while it is not installed or the dub's language
+  is not one it speaks. If the voice cannot be made (too little clear speech,
+  the engine missing or busy), the dub goes on with the voice chosen in New
+  project and shows a warning; make it later as below. A re-dub or a resumed
+  dub never makes a second one; the Project tab shows **Voice of the person in
+  the video: Made from this video: …** (or *Made in the next dub*). A preset
+  never keeps this choice: the statement is about one video. Code:
+  `voices/voiceFromVideo.ts`, runner `voiceFromVideoFirst`, setting
+  `ProjectSettings.voiceFromVideo`.
 
 - **One speaker** (a vlog, a lecture, narration): in the editor, **Project tab →
   Voice from this video → Copy the speaker's voice…**. The app reads the video's

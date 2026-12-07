@@ -276,3 +276,12 @@ a[aria-disabled='true'] {
   color: var(--vd-text-subtle);
   cursor: not-allowed;
 }
+
+/* The source-video declaration, as Copy the speaker's voice… shows it. */
+.voice-from-video .statement {
+  margin: 0.5rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--vd-primary);
+  background: var(--vd-primary-soft);
+  border-radius: var(--vd-radius-sm);
+}

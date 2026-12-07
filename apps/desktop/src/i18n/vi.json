@@ -1820,7 +1820,8 @@
       "video": "Hãy chọn một video ở trên để tiếp tục.",
       "languages": "Hãy chọn ngôn ngữ đang nói trong video và ngôn ngữ muốn lồng tiếng.",
       "voice": "Hãy đợi giọng đọc tải xong.",
-      "series-ai": "Hãy chọn AI lên kế hoạch chia phần (mục Chia thành nhiều phần), hoặc cài mô hình trò chuyện Gemma có sẵn trong Cài đặt → Engine."
+      "series-ai": "Hãy chọn AI lên kế hoạch chia phần (mục Chia thành nhiều phần), hoặc cài mô hình trò chuyện Gemma có sẵn trong Cài đặt → Engine.",
+      "voice-consent": "Hãy tích “Tôi có quyền dùng giọng trong video này” dưới mục Lồng tiếng bằng giọng người trong video, hoặc bỏ chọn mục đó."
     },
     "leave": {
       "creating-title": "Rời đi khi dự án đang được tạo?",
@@ -1891,7 +1892,19 @@
     "use-burned-in": "Dùng phụ đề in sẵn trên hình làm bản chép lời",
     "use-burned-in-hint": "Dành cho video có phụ đề in sẵn trên hình (phần lớn phim Trung Quốc): ứng dụng đọc chữ của phụ đề ngay trên máy này và biến mỗi phụ đề thành một câu, theo đúng lúc nó hiện, thay vì chép lời từ giọng nói. Tên riêng và câu chữ giữ đúng như trong video. Đọc được phụ đề tiếng Trung và tiếng Anh, mất vài phút cho mỗi giờ video. Ở những đoạn dài có người nói mà không có phụ đề, giọng nói sẽ được chép lời, và một cảnh báo cho biết bao nhiêu. Nếu không đọc được, giọng nói sẽ được chép lời như bình thường và một cảnh báo sẽ nói lý do.",
     "ocr-install": "Cài trình đọc phụ đề (~250 MB)",
-    "ocr-installing": "Đang cài trình đọc phụ đề…"
+    "ocr-installing": "Đang cài trình đọc phụ đề…",
+    "voice-from-video": {
+      "label": "Lồng tiếng bằng giọng người trong video",
+      "hint": "Ngay sau khi nhận dạng giọng nói, trước khi dịch, app tạo một giọng từ 8–15 giây nói rõ nhất trong video này (VieNeu-TTS 3.8, chạy trên máy) và lồng tiếng cả video bằng giọng đó. Độ dài câu dịch được tính theo tốc độ đọc của chính giọng này, nên không phải lồng bằng giọng mặc định trước rồi dịch lại. Một giọng cho cả video: hợp nhất với video một người nói.",
+      "consent": "Tôi xác nhận lời cam kết ở trên",
+      "install": "Cần engine giọng VieNeu-TTS 3.8. Hãy cài trong mục Giọng đọc rồi quay lại.",
+      "install-link": "Mở Giọng đọc",
+      "language": "VieNeu-TTS 3.8 chỉ đọc {{langs}}: hãy chọn ngôn ngữ đó làm ngôn ngữ lồng tiếng để dùng giọng người trong video.",
+      "fallback": "Nếu không tạo được giọng (quá ít đoạn nói rõ, engine đang bận), bản lồng tiếng vẫn tiếp tục bằng giọng chọn bên dưới, kèm cảnh báo.",
+      "made": "Đã tạo từ video này: {{name}}",
+      "pending": "Sẽ tạo trong lần lồng tiếng tới, trước khi dịch",
+      "status-title": "Giọng người trong video"
+    }
   },
   "status": {
     "created": "Đã tạo",
@@ -2706,7 +2719,8 @@
     "speech-map-failed-gaps": "Không đo được chỗ có tiếng nói trong âm thanh ({{reason}}), nên những đoạn có người nói mà phụ đề in sẵn bỏ trống chưa được chép lời. Hãy chạy lại bước chép lời, hoặc chép lại những đoạn đó bằng tay.",
     "speech-map-failed-checks": "Không đo được chỗ có tiếng nói trong âm thanh, nên các bước kiểm tra cần đến nó (câu được ghi ra ở chỗ im lặng) đã bị bỏ qua.",
     "ad-tail": "Từ {{from}} đến hết video ({{end}}), cùng một biểu ngữ quảng cáo nằm yên trên hình: bước nhận dạng lời thoại đã dừng ở đó nên phần quảng cáo không bị lồng tiếng. Muốn lồng tiếng cả video, hãy tắt “Dừng ở chỗ bắt đầu đoạn quảng cáo cuối video” rồi làm lại từ bước nhận dạng lời thoại.",
-    "ad-tail-series": "Từ {{from}} đến hết video ({{end}}), cùng một biểu ngữ quảng cáo nằm yên trên hình: bước nhận dạng lời thoại đã dừng ở đó và loạt phần cũng kết thúc ở đó, nên phần quảng cáo không bị lồng tiếng. Muốn lồng tiếng cả video, hãy tắt “Dừng ở chỗ bắt đầu đoạn quảng cáo cuối video” rồi làm lại loạt phần từ bước nhận dạng lời thoại."
+    "ad-tail-series": "Từ {{from}} đến hết video ({{end}}), cùng một biểu ngữ quảng cáo nằm yên trên hình: bước nhận dạng lời thoại đã dừng ở đó và loạt phần cũng kết thúc ở đó, nên phần quảng cáo không bị lồng tiếng. Muốn lồng tiếng cả video, hãy tắt “Dừng ở chỗ bắt đầu đoạn quảng cáo cuối video” rồi làm lại loạt phần từ bước nhận dạng lời thoại.",
+    "voice-from-video-failed": "Không tạo được giọng người trong video ({{reason}}): bản lồng tiếng đã dùng giọng chọn khi tạo dự án. Hãy tạo trong Dự án → Sao chép giọng người nói…, rồi làm lại từ bước dịch."
   },
   "diagnostics": {
     "heading": "Chẩn đoán",
