@@ -554,3 +554,22 @@ previous binary. Verify the artifact (`GET /health` reports version + build stam
   holds the GIL through a whole part, so the 0.19–0.24 thread pool ran its "parallel" parts one
   after another. The workers join a Windows job object so they die with the engine (the
   orchestrator's stop is TerminateProcess there), and stop after 5 idle minutes.
+
+
+## Translation tone and character naming
+
+Translation tone and third-person character naming are properties of one video,
+not global rules. Never hard-code wording, pronouns, character names, or a
+narration style from one sample SRT into prompts or application logic. The
+analysis pass may select `conversational`, `formal`, or `neutral`; missing or
+invalid values must fall back to legacy/neutral behavior without breaking old
+saved projects.
+
+When changing translation analysis, update the shared type/schema, the cloud and
+local prompt path, parsing and fallback behavior, persistence/API/MCP/editor
+paths, and tests for narration, formal content, dialogue, and malformed model
+output. Keep continuous narration and cue-length constraints intact. Do not add
+a second style-rewrite LLM pass unless a measured product need justifies its
+latency and possible timing drift. A passing prompt test is not evidence that a
+real model produced a better translation; report model-backed evaluation
+separately.

@@ -3045,6 +3045,7 @@ export class LocalJobOrchestrator implements JobOrchestrator {
     const allowedPhrases = cleanRegisterList(ctx.allowedPhrases);
     const clean: TranslationDocContext = {
       ...(typeof ctx.synopsis === 'string' && ctx.synopsis.trim() ? { synopsis: ctx.synopsis.trim() } : {}),
+      ...(ctx.tone === 'conversational' || ctx.tone === 'formal' || ctx.tone === 'neutral' ? { tone: ctx.tone } : {}),
       ...(Array.isArray(ctx.cast)
         ? {
             cast: ctx.cast

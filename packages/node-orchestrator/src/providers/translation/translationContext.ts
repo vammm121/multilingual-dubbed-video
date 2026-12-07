@@ -93,6 +93,10 @@ export function planContextBatches<T extends PromptSegment>(
  */
 export type TranslationAnalysis = TranslationDocContext;
 
+/** Styles the analysis pass may select for a single video's narration. */
+export const TRANSLATION_TONES = ['conversational', 'formal', 'neutral'] as const;
+export type TranslationTone = (typeof TRANSLATION_TONES)[number];
+
 /**
  * Build a bounded sample of the source transcript for the analysis pass:
  * beginning + middle + end slices so long videos still expose their cast and
@@ -340,6 +344,7 @@ export function buildAnalysisPrompt(
     ...hintBlock,
     'Analyze the following transcript sample and respond with ONLY a strict JSON object with these keys:',
     '- "synopsis": 1-2 sentences on what this video is about (genre, setting, who is talking to whom).',
+    '- "tone": choose exactly one of "conversational", "formal", or "neutral" for the target translation. Use conversational for clearly casual, humorous, vlog, or story narration; formal for documentary, news, academic, or instructional material; use neutral when the genre is mixed or uncertain.',
     `- "cast": array of {"name","role"${labelled ? ',"speakerId"' : ''}} for each character who speaks or is spoken to (labels like "narrator",`,
     `  "master" when unnamed). "name" is the name AS IT SHOULD SOUND IN ${vi ? 'VIETNAMESE (Hán-Việt for Chinese names)' : 'THE TARGET LANGUAGE'},`,
     '  followed by the source form in parentheses.',
@@ -353,6 +358,8 @@ export function buildAnalysisPrompt(
       : []),
     ...glossaryAsk,
     pronounAsk,
+    '- If a narrator refers to people in the third person, add the preferred target-language form for each important character to the cast role or synopsis notes and keep that choice consistent. Choose it from the genre, age, relationship, and target-language norms; do not hard-code or assume one form such as "hắn", "ông", or "anh" for every video.',
+    '- Do not force a storytelling style onto every video: conversational wording may use natural idioms when the tone calls for it, while formal or neutral material must remain precise and restrained.',
     'No prose, no markdown fences — JSON only.',
     '',
     'Transcript sample:',
@@ -411,6 +418,7 @@ export function analysisJsonSchema(targetLanguage: string): Record<string, unkno
     type: 'object',
     properties: {
       synopsis: { type: 'string' },
+      tone: { type: 'string', enum: [...TRANSLATION_TONES] },
       cast: {
         type: 'array',
         maxItems: 16,
@@ -423,7 +431,7 @@ export function analysisJsonSchema(targetLanguage: string): Record<string, unkno
       glossary: GLOSSARY_PROPERTY,
       pronounGuide,
     },
-    required: ['synopsis', 'cast', 'glossary', 'pronounGuide'],
+    required: ['synopsis', 'tone', 'cast', 'glossary', 'pronounGuide'],
   };
 }
 
@@ -506,6 +514,7 @@ export function parseAnalysisReply(
   const parsed = extractJsonObject(reply) as
     | {
         synopsis?: unknown;
+        tone?: unknown;
         cast?: { name?: unknown; role?: unknown; speakerId?: unknown }[];
         glossary?: { source?: unknown; target?: unknown }[];
         pronounGuide?: unknown;
@@ -515,6 +524,9 @@ export function parseAnalysisReply(
   const cjkTarget = languages ? /^(zh|ja|ko)/i.test(languages.targetLanguage) : true;
   const analysis: TranslationAnalysis = {};
   if (typeof parsed.synopsis === 'string' && parsed.synopsis.trim()) analysis.synopsis = parsed.synopsis.trim();
+  if (typeof parsed.tone === 'string' && (TRANSLATION_TONES as readonly string[]).includes(parsed.tone.trim())) {
+    analysis.tone = parsed.tone.trim() as TranslationTone;
+  }
   if (Array.isArray(parsed.cast)) {
     const cast = parsed.cast
       .filter((c) => typeof c?.name === 'string' && c.name.trim())
@@ -697,6 +709,15 @@ export function buildContextHeader(args: {
   const parts: string[] = [];
   const a = args.analysis;
   if (a?.synopsis) parts.push(`Synopsis: ${a.synopsis}`);
+  if (a?.tone) {
+    const toneInstruction =
+      a.tone === 'conversational'
+        ? 'Use natural spoken phrasing and idioms only when they fit the source.'
+        : a.tone === 'formal'
+          ? 'Keep the register precise and professional; do not add casual slang or forced idioms.'
+          : 'Keep the register natural and restrained; do not force a casual or formal style.';
+    parts.push(`Tone/register for this video: ${a.tone}. ${toneInstruction}`);
+  }
   if (a?.cast && a.cast.length > 0) {
     // A character tied to a detected speaker says who a [SPEAKER_03] line is:
     // the forms of address follow from it (field report B7).

@@ -67,6 +67,17 @@ describe('analysis prompt + reply', () => {
     expect(prompt).toContain('xưng hô');
     expect(prompt).toContain('"pronounGuide"');
     expect(prompt).toContain('"glossary"');
+    expect(prompt).toContain('"tone"');
+    expect(prompt).toContain('Do not force a storytelling style onto every video');
+  });
+
+  it('selects a per-video tone and ignores invalid tone values for safe fallback', () => {
+    expect(parseAnalysisReply(JSON.stringify({ synopsis: 'A comedy story.', tone: 'conversational' }))).toEqual({
+      synopsis: 'A comedy story.',
+      tone: 'conversational',
+    });
+    expect(parseAnalysisReply(JSON.stringify({ synopsis: 'A lecture.', tone: 'folksy' }))).toEqual({ synopsis: 'A lecture.' });
+    expect(parseAnalysisReply(JSON.stringify({ tone: 3 }))).toBeUndefined();
   });
 
   it('names places and figures as Vietnamese viewers know them, not by a misleading literal reading (2026-11-27)', () => {
@@ -325,11 +336,13 @@ describe('context header + rolling pairs', () => {
 
   it('renders analysis + previous pairs and marks scene breaks', () => {
     const header = buildContextHeader({
-      analysis,
+      analysis: { ...analysis, tone: 'conversational' },
       previousPairs: [{ source: 'Hello.', target: 'Xin chào.' }],
       sceneBreak: true,
     });
     expect(header).toContain('Synopsis: A cooking show.');
+    expect(header).toContain('Tone/register for this video: conversational');
+    expect(header).toContain('natural spoken phrasing');
     expect(header).toContain('Host (chef)');
     expect(header).toContain('"whisk" -> "phới lồng"');
     expect(header).toContain('các bạn');
@@ -476,6 +489,15 @@ describe('speech budgets (duration-aware, target-language units)', () => {
     const prompt = buildTranslationPrompt('en', 'vi', [seg('seg_0001', 0, 1000, 'Hello')]);
     expect(prompt).toContain('seg_0001: Hello');
     expect(prompt).not.toContain('WHO SPEAKS');
+  });
+
+  it('keeps the tone instruction in the shared context used by translation and review', () => {
+    const context = buildContextHeader({ analysis: { tone: 'formal' } });
+    expect(context).toContain('Tone/register for this video: formal');
+    expect(context).toContain('precise and professional');
+    expect(buildTranslationPrompt('en', 'vi', [seg('seg_0001', 0, 1000)], context)).toContain(
+      'Tone/register for this video: formal',
+    );
   });
 
   it('hardens against source echoes + annotation leakage; insist mode adds the directive', () => {

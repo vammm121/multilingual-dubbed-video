@@ -89,12 +89,12 @@ describe('settings of a dub waiting in the queue', () => {
     await fsp.writeFile(parentJson, JSON.stringify(doc));
     expect((await app.inject({ method: 'POST', url: `/projects/${part.id}/run` })).json()).toMatchObject({ queued: true });
 
-    const context = { pronounGuide: 'Ngộ Không xưng "lão Tôn"', bannedWords: [' tôi ', 'Tôi', 'bạn'], allowedPhrases: ['bạn bè'] };
+    const context = { tone: 'conversational', pronounGuide: 'Ngộ Không xưng "lão Tôn"', bannedWords: [' tôi ', 'Tôi', 'bạn'], allowedPhrases: ['bạn bè'] };
     const res = await app.inject({ method: 'PUT', url: `/projects/${parent.id}/translation-context?applyToParts=true`, payload: { context } });
     expect(res.statusCode).toBe(200);
     const body = res.json() as { context: Record<string, unknown>; parts: unknown[] };
     // Kept tidy: trimmed, one "tôi".
-    expect(body.context).toMatchObject({ bannedWords: ['tôi', 'bạn'], allowedPhrases: ['bạn bè'] });
+    expect(body.context).toMatchObject({ tone: 'conversational', bannedWords: ['tôi', 'bạn'], allowedPhrases: ['bạn bè'] });
     expect(body.parts).toEqual([{ projectId: part.id, index: 1, ok: true, queued: true }]);
     const partSheet = (await app.inject({ method: 'GET', url: `/projects/${part.id}/translation-context` })).json() as { context: Record<string, unknown> };
     expect(partSheet.context).toEqual(body.context);

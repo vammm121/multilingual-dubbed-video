@@ -216,6 +216,12 @@ export interface TranslationDocContext {
   /** One/two-sentence summary of what the video is about. */
   synopsis?: string;
   /**
+   * The narration/register style selected for this video. This is deliberately
+   * per-document: a conversational comedy, a formal lecture, and a dialogue
+   * can share the same translator without sharing a prose style.
+   */
+  tone?: 'conversational' | 'formal' | 'neutral';
+  /**
    * Speakers/characters inferred from (or corrected by) the user. `speakerId`
    * ties a character to a detected speaker (SPEAKER_03), so the translation
    * knows who says a line: the ids decide the Vietnamese forms of address.
