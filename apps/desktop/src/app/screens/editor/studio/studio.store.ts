@@ -1054,12 +1054,13 @@ export class StudioStore implements OnDestroy {
 
   /**
    * The URL the preview plays for a unit: cut and fitted like the final mix
-   * when the mix trims or speeds it up, else the clip itself.
+   * when the mix trims, speeds up or slows it, else the clip itself.
    */
   clipUrl(unit: UnitVm): string | null {
     if (!unit.audioPath || unit.status === 'none') return null;
     const v = `${unit.placedDurationMs}-${this.audioVersion()[unit.id] ?? 0}`;
-    return unit.speedRatio > 1.001 || unit.trim
+    // Slowed clips too (speedRatio < 1, align.ts underfillRatio): the preview plays what the mix plays.
+    return Math.abs(unit.speedRatio - 1) > 0.001 || unit.trim
       ? this.ipc.fittedClipUrl(this.projectId(), unit.id, unit.speedRatio, v, unit.trim)
       : this.ipc.fileUrl(unit.audioPath, v);
   }

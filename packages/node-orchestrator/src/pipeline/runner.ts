@@ -3345,7 +3345,7 @@ export class PipelineRunner {
 
     const summary = summarizeAlignment(aligned);
     this.deps.logger.info(
-      `Alignment: ${summary.ok} ok, ${summary.needsReview} needs-review, ${summary.timingConflicts} timing-conflict, ${summary.needsAtempo} need speed-up.`,
+      `Alignment: ${summary.ok} ok, ${summary.needsReview} needs-review, ${summary.timingConflicts} timing-conflict, ${summary.needsAtempo} need speed-up, ${summary.slowed} slowed to fill their time.`,
     );
     if (summary.timingConflicts > 0) {
       // A warning, not only a log line: claude-dubber found 1-6 of these per
@@ -3651,6 +3651,12 @@ export class PipelineRunner {
    * natively faster reading preserves formants and articulation; the stretcher
    * then only has to correct the small residual. Engines without native rate
    * control (VieNeu) skip this entirely. Mutates alignInputs in place.
+   *
+   * The same holds the other way: a unit the aligner SLOWED to fill its line
+   * (`speedRatio < 0.95`, align.ts underfillRatio) is re-spoken slower — the
+   * fast engines (Piper reads Vietnamese ~40 % faster than VieNeu) are exactly
+   * the ones with a native rate, and Piper's length_scale lengthens vowels and
+   * pauses the way a slower reader does, which no stretcher does.
    */
   private async nativeRateResynthesis(
     project: Project,
@@ -3664,19 +3670,20 @@ export class PipelineRunner {
     onProgress: StepProgress = async () => {},
   ): Promise<AlignedSegment[]> {
     const MIN_NATIVE_RATE = 1.05;
+    const MAX_NATIVE_SLOW_RATE = 0.95;
     const tts = this.deps.registry.getTts(project.settings.ttsProviderId);
     if (tts.supportsSpeedControl !== true) return aligned;
-    const targets = aligned.filter((a) => a.speedRatio > MIN_NATIVE_RATE);
+    const targets = aligned.filter((a) => a.speedRatio > MIN_NATIVE_RATE || a.speedRatio < MAX_NATIVE_SLOW_RATE);
     if (targets.length === 0) return aligned;
 
     const groupById = new Map(groups.map((g) => [g.id, g]));
     const inputById = new Map(alignInputs.map((a) => [a.segmentId, a]));
     this.deps.logger.info(
-      `Re-synthesizing ${targets.length} over-long line(s) at native speaking rate (instead of time-stretching)...`,
+      `Re-synthesizing ${targets.length} over-long or short line(s) at native speaking rate (instead of time-stretching)...`,
     );
 
     const requestedSpeed = new Map<string, number>();
-    const report = ttsProgress(onProgress, ALIGN_REFITTED, 1, (m) => this.deps.logger.info(m), 'Re-voiced', 'over-long unit(s)');
+    const report = ttsProgress(onProgress, ALIGN_REFITTED, 1, (m) => this.deps.logger.info(m), 'Re-voiced', 'unit(s) at native rate');
     for (const [i, a] of targets.entries()) {
       throwIfCancelled(signal);
       if (i > 0) await report(i, targets.length);
@@ -3716,7 +3723,9 @@ export class PipelineRunner {
     return realigned.map((a) => {
       const speed = requestedSpeed.get(a.segmentId);
       if (speed === undefined || a.status !== 'ok') return a;
-      return { ...a, note: `Spoken at ~${speed.toFixed(2)}x native rate to fit the window.` };
+      // A residual slow-down on top of a slower reading keeps the aligner's note too.
+      const residual = a.speedRatio < 0.9999 ? ` (then slowed to ${a.speedRatio.toFixed(3)}x)` : '';
+      return { ...a, note: `Spoken at ~${speed.toFixed(2)}x native rate to fit the window${residual}.` };
     });
   }
 

@@ -5,7 +5,10 @@
  * (`availableMs = endMs - startMs`) and the duration the TTS engine produced
  * (`generatedMs`). The algorithm decides how to place each segment:
  *
- *   1. If the generated audio FITS in the window -> status `ok`, speedRatio 1.
+ *   1. If the generated audio FITS in the window -> status `ok`, speedRatio 1 —
+ *      unless it is clearly SHORTER than the line's own time: then it is
+ *      slowed (speedRatio < 1, never below the `minSpeedRatio` floor) so it
+ *      fills the time the original speaks (see {@link underfillRatio}).
  *   2. If it is too long, try speeding it up (atempo) up to
  *      `settings.maxSpeedRatio`. The required ratio is `generatedMs/availableMs`,
  *      capped at `maxSpeedRatio`. We never compress faster than the cap.
@@ -51,11 +54,67 @@ export interface AlignInputSegment {
 /** The trim window, passed through unchanged when it is well-formed. */
 function trimOf(seg: AlignInputSegment): Pick<AlignedSegment, 'trimStartMs' | 'trimEndMs'> {
   const { trimStartMs: start, trimEndMs: end } = seg;
-  return start !== undefined && end !== undefined && end > start ? { trimStartMs: start, trimEndMs: end } : {};
+  return start !== undefined && end !== undefined && end > start
+    ? { trimStartMs: start, trimEndMs: end }
+    : {};
 }
 
 /** Settings subset the aligner reads. */
-export type AlignSettings = Pick<ProjectSettings, 'maxSpeedRatio' | 'allowedOverflowMs'>;
+export type AlignSettings = Pick<ProjectSettings, 'maxSpeedRatio' | 'allowedOverflowMs'> & {
+  /**
+   * The slowest a clip shorter than its line may be played (0 < r <= 1);
+   * absent = {@link minSpeedRatio}() (env VD_ALIGN_MIN_SPEED_RATIO, else
+   * {@link DEFAULT_MIN_SPEED_RATIO}). 1 turns slowing off.
+   */
+  minSpeedRatio?: number;
+};
+
+/**
+ * The slowest a short clip is played by default: 0.9 (11 % longer).
+ *
+ * WHY slow at all: a clip that already fit was placed at natural speed, so a
+ * voice faster than the original speaker left a hole at the end of every line.
+ * On a narrated en→vi short (2026-12-07) the original speaks 3.95 Vietnamese
+ * syllables' worth per second of speech, while Piper's vi voice reads a median
+ * 4.85 (speechFit.ts): the dub ran ~86 % of the narration's time, every group
+ * stopping 1.3–3 s before the next began — heard as "the voice is shorter than
+ * the video". Speed-up was the only direction the aligner knew.
+ *
+ * WHY so little: slowing a voice past ~0.9 is audible as drawl (a stretcher
+ * smears consonants worse slowing than speeding up). Engines with a native
+ * rate re-speak the unit slower first (runner: nativeRateResynthesis), so the
+ * stretcher only takes the residual; together at most 0.81, which brings
+ * Piper's 4.85 to ~3.9 syllables/s — VieNeu's own measured pace is 3.3–3.7.
+ */
+export const DEFAULT_MIN_SPEED_RATIO = 0.9;
+
+/**
+ * A clip filling at least this share of its line's own time is left alone:
+ * 3 % is inside the variation of the original's own pace, and a re-stretch
+ * for it would only cost quality.
+ */
+export const UNDERFILL_TOLERANCE = 0.97;
+
+/** Env-overridable slowing floor (VD_ALIGN_MIN_SPEED_RATIO; 1 = off). */
+export function minSpeedRatio(): number {
+  const raw = process.env.VD_ALIGN_MIN_SPEED_RATIO?.trim();
+  const n = raw ? Number.parseFloat(raw) : Number.NaN;
+  return Number.isFinite(n) && n >= 0.5 && n <= 1 ? n : DEFAULT_MIN_SPEED_RATIO;
+}
+
+/**
+ * The ratio (< 1) a clip shorter than its line is slowed to, or 1 when it is
+ * not short enough to slow. `ownMs` is the line's OWN time (its subtitle
+ * window, start to end of the original speech) — never the gap-aware slot: the
+ * silence before the next line is the original's pause, and a dub that filled
+ * it would have no pauses left. Pure.
+ */
+export function underfillRatio(generatedMs: number, ownMs: number, floor: number): number {
+  if (generatedMs <= 0 || ownMs <= 0 || floor >= 1) return 1;
+  const fill = generatedMs / ownMs;
+  if (fill >= UNDERFILL_TOLERANCE) return 1;
+  return Math.max(fill, Math.max(0.5, floor));
+}
 
 /** Round to the nearest integer millisecond (timings are integer ms). */
 function roundMs(ms: number): number {
@@ -109,12 +168,37 @@ function fitSegment(
       speedRatio: 1,
       overflowMs: generatedMs,
       status: generatedMs > 0 ? 'timing-conflict' : 'ok',
-      note: generatedMs > 0 ? 'Zero-length target window; segment cannot be placed cleanly.' : undefined,
+      note:
+        generatedMs > 0
+          ? 'Zero-length target window; segment cannot be placed cleanly.'
+          : undefined,
     };
   }
 
-  // Case 1: it already fits at natural speed.
+  // Case 1: it already fits at natural speed — slowed when it is clearly
+  // shorter than the line's own time (underfillRatio), so the voice ends
+  // where the original speaker does instead of leaving a hole.
   if (generatedMs <= availableMs) {
+    const slow = underfillRatio(
+      generatedMs,
+      endMs - startMs,
+      settings.minSpeedRatio ?? minSpeedRatio(),
+    );
+    if (slow < 1) {
+      return {
+        segmentId: seg.segmentId,
+        startMs,
+        endMs,
+        audioPath: seg.audioPath,
+        generatedDurationMs: generatedMs,
+        // Never past the line's own end (slow >= fill), so never into the next.
+        placedDurationMs: Math.min(roundMs(generatedMs / slow), endMs - startMs),
+        speedRatio: slow,
+        overflowMs: 0,
+        status: 'ok',
+        note: `Slowed to ${slow.toFixed(3)}x to fill the line's time.`,
+      };
+    }
     return {
       segmentId: seg.segmentId,
       startMs,
@@ -232,6 +316,8 @@ export interface AlignmentSummary {
   timingConflicts: number;
   /** Segments requiring an atempo speed-up (speedRatio > 1). */
   needsAtempo: number;
+  /** Segments slowed to fill their line's time (speedRatio < 1). */
+  slowed: number;
 }
 
 /** Compute aggregate counts over a set of aligned segments. */
@@ -242,12 +328,14 @@ export function summarizeAlignment(aligned: readonly AlignedSegment[]): Alignmen
     needsReview: 0,
     timingConflicts: 0,
     needsAtempo: 0,
+    slowed: 0,
   };
   for (const a of aligned) {
     if (a.status === 'ok') summary.ok += 1;
     else if (a.status === 'needs-review') summary.needsReview += 1;
     else summary.timingConflicts += 1;
     if (a.speedRatio > 1.0001) summary.needsAtempo += 1;
+    else if (a.speedRatio < 0.9999) summary.slowed += 1;
   }
   return summary;
 }

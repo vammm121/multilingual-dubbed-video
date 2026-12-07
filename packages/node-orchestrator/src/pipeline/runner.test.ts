@@ -530,7 +530,7 @@ describe('PipelineRunner — native-rate re-synthesis', () => {
     );
     const texts = new Map([
       ['seg_0001', 'x'.repeat(74)], // 74 * 30 = 2220 ms
-      ['seg_0002', 'y'.repeat(10)], // 300 ms, fits
+      ['seg_0002', 'y'.repeat(33)], // 990 ms of its 1000: fits, not short enough to slow
     ]);
     const translation: TranslationProvider = {
       id: 'argos',
@@ -590,6 +590,75 @@ describe('PipelineRunner — native-rate re-synthesis', () => {
     expect(first.status).toBe('ok');
     expect(first.speedRatio).toBe(1);
     expect(first.note).toContain('native rate');
+  });
+});
+
+describe('PipelineRunner — native-rate re-synthesis of short lines', () => {
+  it('re-speaks a line slower when its clip is clearly shorter than the line', async () => {
+    const video = await writeDummyVideo(tmp);
+    const project = await store.createProject(createProjectInput(video));
+    const paths = store.paths(project.id);
+
+    // One 2000 ms line whose text synthesizes to 1600 ms (80 %): the aligner
+    // slows it to the 0.9 floor, and the speed-capable engine re-speaks it at
+    // 0.9 instead of leaving it to the stretcher (narrated short, 2026-12-07:
+    // Piper reading ~20 % faster than the narrator).
+    const stt = new FakeSttProvider(makeSegments([[0, 2000, 'en0']]));
+    const translation: TranslationProvider = {
+      id: 'argos',
+      displayName: 'fixed-mt',
+      isLocal: true,
+      async translateSegments(input: TranslationInput): Promise<TranslationResult> {
+        return { segments: input.segments.map((s) => ({ id: s.id, translatedText: 'z'.repeat(80) })) };
+      },
+    };
+    const speeds: number[] = [];
+    const tts: TtsProvider = {
+      id: 'piper-local',
+      displayName: 'speed-tts',
+      isLocal: true,
+      supportsSpeedControl: true,
+      async synthesizeSegments(input: TtsInput): Promise<TtsResult> {
+        const speed = input.speed ?? 1.0;
+        if (Math.abs(speed - 1) > 1e-3) speeds.push(speed);
+        const segments = await Promise.all(
+          input.segments.map(async (s, i) => {
+            const num = Number.parseInt(s.id.replace(/\D/g, ''), 10) || i + 1;
+            const audioPath = path.join(input.outputDir, `segment_${String(num).padStart(4, '0')}.wav`);
+            const durationMs = Math.round((s.text.length * 20) / speed);
+            await fsp.mkdir(input.outputDir, { recursive: true });
+            await fsp.writeFile(audioPath, String(durationMs), 'utf8');
+            return { segmentId: s.id, text: s.text, audioPath, durationMs, startMs: s.startMs, endMs: s.endMs, speedRatio: speed };
+          }),
+        );
+        return { segments };
+      },
+    };
+
+    const bus = buses.get(project.id);
+    await new PipelineRunner({
+      store,
+      media: new FakeMediaService({ mediaInfo: fakeMediaInfo(10_000), clipEdges: { leadMs: 0, tailMs: 0 } }),
+      registry: fakeRegistry(stt, translation, tts),
+      bus,
+      logger: new ProjectLogger(paths.pipelineLog, bus),
+    }).run(project, { signal: new AbortController().signal });
+
+    expect(speeds).toHaveLength(1);
+    expect(speeds[0]).toBeCloseTo(0.9, 3);
+    const aligned = JSON.parse(await fsp.readFile(paths.translatedAlignedJson, 'utf8')) as {
+      segmentId: string;
+      status: string;
+      speedRatio: number;
+      placedDurationMs: number;
+      note?: string;
+    }[];
+    const only = aligned[0]!;
+    // 1600 / 0.9 = 1778 ms spoken; the residual (89 %) slowed again at the floor.
+    expect(only.status).toBe('ok');
+    expect(only.note).toContain('native rate');
+    expect(only.speedRatio).toBeCloseTo(0.9, 3);
+    expect(only.placedDurationMs).toBeLessThanOrEqual(2000);
   });
 });
 
@@ -1524,7 +1593,9 @@ describe('PipelineRunner — the speech in each clip', () => {
     expect(aligned[1]).toMatchObject({ trimStartMs: 30, trimEndMs: 760, generatedDurationMs: 730 });
 
     const mix = media.timelineInputs.at(-1)!.segments;
-    expect(mix[0]).toMatchObject({ trimStartMs: 35, trimEndMs: 646, durationMs: 611, speedRatio: 1 });
+    // 611 ms of speech in a 1000 ms line: played at the 0.9 floor (align.ts
+    // underfillRatio) — still only the speech, cut the same way.
+    expect(mix[0]).toMatchObject({ trimStartMs: 35, trimEndMs: 646, durationMs: 611, speedRatio: 0.9 });
     expect(mix[1]).toMatchObject({ trimStartMs: 30, trimEndMs: 760, durationMs: 730 });
 
     const log = await fsp.readFile(paths.pipelineLog, 'utf8');

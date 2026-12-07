@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { alignSegment, alignSegments, summarizeAlignment, type AlignInputSegment, type AlignSettings } from './align.js';
+import {
+  DEFAULT_MIN_SPEED_RATIO,
+  alignSegment,
+  alignSegments,
+  minSpeedRatio,
+  summarizeAlignment,
+  underfillRatio,
+  type AlignInputSegment,
+  type AlignSettings,
+} from './align.js';
 
 const SETTINGS: AlignSettings = { maxSpeedRatio: 1.15, allowedOverflowMs: 300 };
 
@@ -9,11 +18,12 @@ function seg(generatedDurationMs: number, startMs = 0, endMs = 1000): AlignInput
 
 describe('alignSegment', () => {
   it('places a fitting segment at natural speed (status ok)', () => {
-    const a = alignSegment(seg(800, 0, 1000), SETTINGS);
+    // 98 % of the line: inside UNDERFILL_TOLERANCE, so not slowed.
+    const a = alignSegment(seg(980, 0, 1000), SETTINGS);
     expect(a.status).toBe('ok');
     expect(a.speedRatio).toBe(1);
     expect(a.overflowMs).toBe(0);
-    expect(a.placedDurationMs).toBe(800);
+    expect(a.placedDurationMs).toBe(980);
     expect(a.startMs).toBe(0);
   });
 
@@ -135,5 +145,63 @@ describe('alignSegments + summarizeAlignment', () => {
     const [only] = alignSegments(inputs, settings);
     expect(only?.overflowMs).toBe(800);
     expect(only?.status).toBe('needs-review');
+  });
+});
+
+describe('slowing a clip shorter than its line (underfill)', () => {
+  it('slows a short clip to fill the line, never below the floor', () => {
+    // 900 of 1000 ms: slowed to exactly fill (0.9 is also the default floor).
+    const a = alignSegment(seg(900, 0, 1000), SETTINGS);
+    expect(a.status).toBe('ok');
+    expect(a.speedRatio).toBeCloseTo(0.9, 5);
+    expect(a.placedDurationMs).toBe(1000);
+    expect(a.note).toContain('Slowed');
+    // 800 of 1000 ms: the floor holds; the clip ends 111 ms early, not 200.
+    const b = alignSegment(seg(800, 0, 1000), SETTINGS);
+    expect(b.speedRatio).toBe(DEFAULT_MIN_SPEED_RATIO);
+    expect(b.placedDurationMs).toBe(Math.round(800 / 0.9));
+  });
+
+  it('fills the line\'s OWN time, not the pause before the next line', () => {
+    // Own window 1000 ms, next line at 3000: the clip may NOT be slowed into
+    // the 2 s pause (the original's own silence).
+    const [a] = alignSegments([seg(950, 0, 1000), { ...seg(500, 3000, 3500), segmentId: 'seg_0002' }], SETTINGS);
+    expect(a!.speedRatio).toBeCloseTo(0.95, 5);
+    expect(a!.placedDurationMs).toBe(1000);
+  });
+
+  it('leaves a clip that spills into the following silence alone', () => {
+    const [a] = alignSegments([seg(1500, 0, 1000), { ...seg(500, 3000, 3500), segmentId: 'seg_0002' }], SETTINGS);
+    expect(a!.speedRatio).toBe(1);
+    expect(a!.status).toBe('ok');
+  });
+
+  it('is off with minSpeedRatio 1, and counted in the summary otherwise', () => {
+    expect(alignSegment(seg(500, 0, 1000), { ...SETTINGS, minSpeedRatio: 1 }).speedRatio).toBe(1);
+    const aligned = [alignSegment(seg(800, 0, 1000), SETTINGS), alignSegment(seg(1000, 0, 1000), SETTINGS)];
+    expect(summarizeAlignment(aligned)).toMatchObject({ ok: 2, slowed: 1, needsAtempo: 0 });
+  });
+
+  it('underfillRatio: tolerance, floor and degenerate inputs', () => {
+    expect(underfillRatio(975, 1000, 0.9)).toBe(1);
+    expect(underfillRatio(950, 1000, 0.9)).toBeCloseTo(0.95, 5);
+    expect(underfillRatio(100, 1000, 0.3)).toBe(0.5); // never below atempo's single-stage 0.5
+    expect(underfillRatio(0, 1000, 0.9)).toBe(1);
+    expect(underfillRatio(500, 0, 0.9)).toBe(1);
+  });
+
+  it('reads the floor from VD_ALIGN_MIN_SPEED_RATIO, ignoring nonsense', () => {
+    const before = process.env.VD_ALIGN_MIN_SPEED_RATIO;
+    try {
+      process.env.VD_ALIGN_MIN_SPEED_RATIO = '0.85';
+      expect(minSpeedRatio()).toBe(0.85);
+      process.env.VD_ALIGN_MIN_SPEED_RATIO = '1.4';
+      expect(minSpeedRatio()).toBe(DEFAULT_MIN_SPEED_RATIO);
+      process.env.VD_ALIGN_MIN_SPEED_RATIO = 'fast';
+      expect(minSpeedRatio()).toBe(DEFAULT_MIN_SPEED_RATIO);
+    } finally {
+      if (before === undefined) delete process.env.VD_ALIGN_MIN_SPEED_RATIO;
+      else process.env.VD_ALIGN_MIN_SPEED_RATIO = before;
+    }
   });
 });

@@ -2474,7 +2474,9 @@ export class LocalJobOrchestrator implements JobOrchestrator {
     if (typeof media.renderFittedClip !== 'function') {
       throw new AppErrorException('ENGINE_UNAVAILABLE', 'This build cannot preview fitted clips.');
     }
-    const r = Math.round(Math.max(1, Math.min(4, Number.isFinite(ratio) ? ratio : 1)) * 1000) / 1000;
+    // Down to 0.5: the aligner also SLOWS a clip shorter than its line
+    // (align.ts underfillRatio), and the preview must play what the mix plays.
+    const r = Math.round(Math.max(0.5, Math.min(4, Number.isFinite(ratio) ? ratio : 1)) * 1000) / 1000;
     const window = validClipTrim(trim);
     const source = paths.ttsSegment(segmentIdToIndex(unitId) || 1);
     const stamp = await fileStamp(source);
