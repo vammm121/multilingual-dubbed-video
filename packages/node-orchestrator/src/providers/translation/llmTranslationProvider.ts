@@ -76,6 +76,8 @@ export interface DubbingTranslationExtras {
    * the shared language default, which is ~30% too generous for VieNeu.
    */
   speechRate?: number;
+  /** The source is one continuous narration; preserve meaning over per-cue fit. */
+  continuousNarration?: boolean;
   /**
    * The caller already ran (or deliberately did not run) the character-sheet
    * analysis; providers must not start another. The pipeline drives the
@@ -261,6 +263,8 @@ export interface TranslationPromptOptions {
   insist?: boolean;
   /** Speaking rate of the dub voice (budget units/s); default: the language's. */
   perSecond?: number;
+  /** Treat cue timing as advisory so narration is not shortened cue by cue. */
+  continuousNarration?: boolean;
 }
 
 /**
@@ -288,7 +292,7 @@ export function buildTranslationPrompt(
   const tName = languageName(targetLanguage);
   const list = segments
     .map((s) => {
-      const budget = segmentFitBudget(s, targetLanguage, opts?.perSecond);
+      const budget = opts?.continuousNarration ? undefined : segmentFitBudget(s, targetLanguage, opts?.perSecond);
       const windowMs = s.fitMs ?? (s.endMs ?? 0) - (s.startMs ?? 0);
       const hint =
         budget !== undefined
@@ -314,8 +318,16 @@ export function buildTranslationPrompt(
       : []),
     ...(context ? [context] : []),
     'Rules:',
-    '- These are spoken dialogue lines for dubbing: each one is performed by a voice in the time the original speaker took. Write it the way a native speaker would SAY it — natural and concise, no filler.',
-    '- When a length is given ("about N, never more than M"), aim for about N and never exceed M — while keeping the FULL meaning. Do not drop content to get below N; a line that keeps its meaning at N beats a shorter one that loses it.',
+    ...(opts?.continuousNarration
+      ? [
+          '- This is continuous narration: adjacent segments are pieces of one flowing passage, not independent short dialogue turns.',
+          '- Preserve the FULL meaning and all concrete details of every segment, including causes, actions, quantities, sequence, and consequences. Do not summarize, omit, or shorten an idea just to fit an individual cue.',
+          '- The timestamps are advisory subtitle boundaries for this narration. Write a natural, complete target-language passage; later dubbing groups will pace the adjacent lines together.',
+        ]
+      : [
+          '- These are spoken dialogue lines for dubbing: each one is performed by a voice in the time the original speaker took. Write it the way a native speaker would SAY it — natural and concise, no filler.',
+          '- When a length is given ("about N, never more than M"), aim for about N and never exceed M — while keeping the FULL meaning. Do not drop content to get below N; a line that keeps its meaning at N beats a shorter one that loses it.',
+        ]),
     `- ${ASR_SOURCE_NOTE}`,
     '- Preserve names, numbers, and the tone of the original.',
     `- EVERY segment must be rendered in ${tName} — never return a line unchanged and never leave source-script characters in the output. Render names with the target language's convention (e.g. Chinese names into Sino-Vietnamese when translating into Vietnamese: 唐三藏 → Đường Tam Tạng — never pinyin like "Tang Sanzang"). When the context lists a name as "target form (source form)", use ONLY the target form in the spoken line — never copy the parenthesized source form.`,
@@ -491,11 +503,11 @@ export function buildRawTranslationPrompt(
   sourceLanguage: string,
   targetLanguage: string,
   segment: PromptSegment,
-  opts?: { perSecond?: number; plain?: boolean },
+  opts?: { perSecond?: number; plain?: boolean; continuousNarration?: boolean },
 ): string {
   const sName = languageName(sourceLanguage);
   const tName = languageName(targetLanguage);
-  const budget = opts?.plain ? undefined : segmentFitBudget(segment, targetLanguage, opts?.perSecond);
+  const budget = opts?.plain || opts?.continuousNarration ? undefined : segmentFitBudget(segment, targetLanguage, opts?.perSecond);
   const fit =
     budget !== undefined
       ? ` Aim for ${budgetPhrase(budget, targetLanguage)}, so it fits the spoken dubbing timing, and keep the full meaning.`
@@ -505,7 +517,11 @@ export function buildRawTranslationPrompt(
     `You are a professional ${sName} (${sourceLanguage}) to ${tName} (${targetLanguage}) translator. ` +
     `Your goal is to accurately convey the meaning and nuances of the original ${sName} text while adhering to ` +
     `${tName} grammar, vocabulary, and cultural sensitivities.\n` +
-    `Produce only the ${tName} translation, without any additional explanations or commentary.${fit} ` +
+    `Produce only the ${tName} translation, without any additional explanations or commentary.${
+      opts?.continuousNarration
+        ? ' This segment is part of continuous narration: preserve its full meaning and concrete details; do not summarize it to fit a short timestamp.'
+        : fit
+    } ` +
     `Please translate the following ${sName} text into ${tName}:\n\n\n${text}`
   );
 }
@@ -695,6 +711,7 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
     const source = normalizeLanguageCode(input.sourceLanguage);
     const target = normalizeLanguageCode(input.targetLanguage);
     const perSecond = input.speechRate;
+    const continuousNarration = input.continuousNarration === true;
 
     const send = (prompt: string, system?: string, opts?: ChatOptions): Promise<string> =>
       defaults.dialect === 'anthropic'
@@ -753,7 +770,7 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
       const context = useContext
         ? buildContextHeader({ analysis, previousPairs: rolling, sceneBreak: isSceneBreak(previousBatch, batch) })
         : undefined;
-      const prompt = buildTranslationPrompt(source, target, batch, context || undefined, { perSecond });
+      const prompt = buildTranslationPrompt(source, target, batch, context || undefined, { perSecond, continuousNarration });
       // The batch's reply shape: Claude enforces it as structured output.
       const shape = (segs: readonly PromptSegment[]): ChatOptions => ({ jsonSchema: segmentsReplySchema(segs.map((s) => s.id)) });
       const reply = await send(prompt, undefined, shape(batch));
@@ -764,7 +781,7 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
       // batch compliance makes the retry sufficient.)
       const byId = await recoverBatch(batch, parseTranslationReply(reply), {
         sendBatch: (segs, insist) =>
-          send(buildTranslationPrompt(source, target, segs, context || undefined, { insist, perSecond }), undefined, shape(segs)),
+          send(buildTranslationPrompt(source, target, segs, context || undefined, { insist, perSecond, continuousNarration }), undefined, shape(segs)),
       }, detectSourceEcho, signal);
       for (const seg of batch) {
         // Still-missing translation: fall back to the source text so the

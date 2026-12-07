@@ -410,6 +410,7 @@ export class LocalLlmTranslationProvider implements CancellableTranslationProvid
     }
 
     const perSecond = input.speechRate;
+    const continuousNarration = input.continuousNarration === true;
     const batches = planContextBatches(withFitWindows(input.segments as PromptSegment[]), {
       maxSegments: BATCH_SIZE,
       maxChars: 6000,
@@ -432,7 +433,7 @@ export class LocalLlmTranslationProvider implements CancellableTranslationProvid
       const context = useContext
         ? buildContextHeader({ analysis, previousPairs: rolling, sceneBreak: isSceneBreak(previousBatch, batch) })
         : undefined;
-      const prompt = buildTranslationPrompt(source, target, batch, context || undefined, { perSecond });
+      const prompt = buildTranslationPrompt(source, target, batch, context || undefined, { perSecond, continuousNarration });
       // The reply is grammar-constrained to exactly this batch's ids (llama.cpp
       // json_schema): a truncated, fenced or prose-wrapped reply used to lose
       // the whole batch to the recovery ladder below.
@@ -448,7 +449,7 @@ export class LocalLlmTranslationProvider implements CancellableTranslationProvid
         sendBatch: (segs, insist) =>
           this.complete(
             system,
-            buildTranslationPrompt(source, target, segs, context || undefined, { insist, perSecond }),
+            buildTranslationPrompt(source, target, segs, context || undefined, { insist, perSecond, continuousNarration }),
             endpoint,
             signal,
             { jsonSchema: segmentsReplySchema(segs.map((s) => s.id)) },
@@ -457,7 +458,7 @@ export class LocalLlmTranslationProvider implements CancellableTranslationProvid
         // keeps the (up to 20) fallback calls fast.
         sendSingle: async (seg) =>
           stripTurnTokens(
-            await this.complete(undefined, buildRawTranslationPrompt(source, target, seg, { perSecond }), endpoint, signal, {
+            await this.complete(undefined, buildRawTranslationPrompt(source, target, seg, { perSecond, continuousNarration }), endpoint, signal, {
               nPredict: 512,
             }),
           ),
@@ -482,6 +483,7 @@ export class LocalLlmTranslationProvider implements CancellableTranslationProvid
     signal: AbortSignal | undefined,
   ): Promise<TranslationResult> {
     const perSecond = input.speechRate;
+    const continuousNarration = input.continuousNarration === true;
     let done = 0;
     // Bounded concurrency: still one request per segment (preserving the strict
     // 1:1 mapping dubbing needs), but overlapped so a long video isn't
@@ -497,7 +499,7 @@ export class LocalLlmTranslationProvider implements CancellableTranslationProvid
           input.onProgress?.(done, input.segments.length);
           return { id: seg.id, translatedText: resumed } satisfies TranslationResultSegment;
         }
-        const reply = await this.complete(undefined, buildRawTranslationPrompt(source, target, seg, { perSecond }), endpoint, signal);
+        const reply = await this.complete(undefined, buildRawTranslationPrompt(source, target, seg, { perSecond, continuousNarration }), endpoint, signal);
         let text = sanitizeTranslatedLine(stripTurnTokens(reply));
         if (!text) {
           // An empty reply used to become the SOURCE text without a word — a
@@ -507,7 +509,7 @@ export class LocalLlmTranslationProvider implements CancellableTranslationProvid
           // temperature, since repeating a greedy request reproduces it.
           const retry = await this.complete(
             undefined,
-            buildRawTranslationPrompt(source, target, seg, { plain: true }),
+            buildRawTranslationPrompt(source, target, seg, { plain: true, continuousNarration }),
             endpoint,
             signal,
             { temperature: 0.3 },

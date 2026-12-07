@@ -76,6 +76,7 @@ export interface TranslationCheckpointKeyParts {
   segments: ReadonlyArray<{ id: string; sourceText: string; startMs: number; endMs: number; speakerId?: string }>;
   documentContext?: unknown;
   speechRate?: number;
+  continuousNarration?: boolean;
 }
 
 export function translationCheckpointKey(parts: TranslationCheckpointKeyParts): string {
@@ -89,6 +90,7 @@ export function translationCheckpointKey(parts: TranslationCheckpointKeyParts): 
     parts.segments.map((s) => [s.id, s.sourceText, s.startMs, s.endMs, s.speakerId ?? null]),
     parts.documentContext ?? null,
     parts.speechRate ?? null,
+    parts.continuousNarration === true,
   ]);
 }
 

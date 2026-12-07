@@ -2333,6 +2333,18 @@ export class PipelineRunner {
     const sourceSegments = await readSegments(paths.sourceJson);
     const languages = { sourceLanguage: settings.sourceLanguage, targetLanguage: settings.targetLanguage };
     const rate = await this.speechRateFor(project);
+    const continuousNarration = isContinuousNarration(
+      sourceSegments.map((s) => ({
+        id: s.id,
+        startMs: s.startMs,
+        endMs: s.endMs,
+        text: s.sourceText,
+        ...(s.speakerId ? { speakerId: s.speakerId } : {}),
+      })),
+    );
+    if (continuousNarration) {
+      this.deps.logger.info('Detected continuous narration; translation will preserve full meaning instead of fitting each cue independently.');
+    }
     // Locked lines are the user's: kept as they are, whatever this step
     // translates (lockedLines.ts). With every line locked, nothing is.
     const kept = lockedTranslations(sourceSegments, await readSegments(paths.translatedJson).catch(() => []));
@@ -2342,7 +2354,11 @@ export class PipelineRunner {
         ? `Every one of the ${sourceSegments.length} lines is translated and locked: kept as it is, nothing to translate.`
         : `Translating ${sourceSegments.length - kept.size} segments ${settings.sourceLanguage} -> ${settings.targetLanguage} with "${provider.id}"` +
             (kept.size > 0 ? ` (${kept.size} locked line(s) kept as they are)` : '') +
-            (rate.perSecond !== undefined ? ` (line lengths budgeted at ${rate.perSecond.toFixed(2)} units/s, ${rate.source})` : '') +
+            (continuousNarration
+              ? ' (continuous narration: full-meaning translation; timing is advisory)'
+              : rate.perSecond !== undefined
+                ? ` (line lengths budgeted at ${rate.perSecond.toFixed(2)} units/s, ${rate.source})`
+                : '') +
             '...',
     );
     const reportPath = translationReportPath(paths.subtitlesDir);
@@ -2398,6 +2414,7 @@ export class PipelineRunner {
       })),
       ...(documentContext ? { documentContext } : {}),
       ...(rate.perSecond !== undefined ? { speechRate: rate.perSecond } : {}),
+      ...(continuousNarration ? { continuousNarration: true } : {}),
       skipAnalysis: true,
       onProgress: translationProgress(onProgress, (done, total) =>
         this.deps.logger.info(`Translated ${done}/${total} lines...`),
@@ -2419,6 +2436,7 @@ export class PipelineRunner {
         // translate everything again.
         ...(documentContext && isTranslationRefiner(p) ? { documentContext } : {}),
         ...(rate.perSecond !== undefined ? { speechRate: rate.perSecond } : {}),
+        ...(continuousNarration ? { continuousNarration: true } : {}),
       });
       const saved = await readTranslationCheckpoint(paths.translationCheckpointJson, key);
       if (saved.size > 0) {

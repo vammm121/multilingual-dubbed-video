@@ -419,6 +419,28 @@ describe('speech budgets (duration-aware, target-language units)', () => {
     expect(prompt).toContain('[spoken window: 3.5s; length: about 12 syllables (âm tiết), never more than 14]');
   });
 
+  it('uses full-meaning narration instructions instead of a per-cue length budget', () => {
+    const prompt = buildTranslationPrompt(
+      'en',
+      'vi',
+      [seg('seg_0001', 0, 1000, 'The army is approaching because the bridge is broken.')],
+      undefined,
+      { perSecond: 3.5, continuousNarration: true },
+    );
+    expect(prompt).toContain('continuous narration');
+    expect(prompt).toContain('causes, actions, quantities, sequence, and consequences');
+    expect(prompt).not.toContain('length: about');
+    expect(prompt).not.toContain('never more than');
+
+    const raw = buildRawTranslationPrompt('en', 'vi', seg('seg_0001', 0, 1000, 'The army is approaching.'), {
+      perSecond: 3.5,
+      continuousNarration: true,
+    });
+    expect(raw).toContain('continuous narration');
+    expect(raw).toContain('preserve its full meaning');
+    expect(raw).not.toContain('Aim for about');
+  });
+
   it('the plain raw prompt is exactly the trained TranslateGemma template (no dubbing sentence)', () => {
     const raw = buildRawTranslationPrompt('zh', 'vi', seg('seg_0001', 0, 3000, '你好'), { plain: true });
     expect(raw).not.toContain('Aim for');
