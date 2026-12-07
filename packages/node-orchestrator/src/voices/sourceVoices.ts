@@ -92,6 +92,73 @@ export function speakerLineRanges(
   return { ranges, segmentIds: used.map((s) => s.id) };
 }
 
+/** The window a whole-track voice is cut from: at least this much speech... */
+export const TRANSCRIPT_WINDOW_MIN_MS = 8_000;
+/** ...and at most this long (VieNeu uses ~10 s; a little more lets prep choose). */
+export const TRANSCRIPT_WINDOW_MAX_MS = 15_000;
+/** Silence left around the chosen words, so the first and last are whole. */
+const WINDOW_PAD_MS = 200;
+/** A pause between words longer than this counts against a window. */
+const WINDOW_PAUSE_MS = 600;
+
+type TimedLine = Pick<TranscriptSegment, 'startMs' | 'endMs' | 'speakerId' | 'words'>;
+
+/**
+ * The clearest 8-15 s of one speaker in a transcript with word timings:
+ * consecutive words of ONE speaker (a window never spans a speaker change),
+ * scored by how much of it is speech, how sure the recognizer was of its
+ * words, and how few long pauses it holds. Returned padded by WINDOW_PAD_MS;
+ * undefined when no window of at least TRANSCRIPT_WINDOW_MIN_MS exists.
+ *
+ * Why. The whole-track voice used to be analysed from the first ten minutes
+ * of the MIX, the window chosen by loudness alone — on a narrated short with
+ * music under every word (2026-12-07) that is the music's window as much as
+ * the voice's. The recognizer already knows where the clearest speech is.
+ * Pure.
+ */
+export function bestTranscriptWindow(
+  lines: readonly TimedLine[],
+  opts: { minMs?: number; maxMs?: number } = {},
+): TimeRange | undefined {
+  const minMs = opts.minMs ?? TRANSCRIPT_WINDOW_MIN_MS;
+  const maxMs = opts.maxMs ?? TRANSCRIPT_WINDOW_MAX_MS;
+  type W = { startMs: number; endMs: number; confidence: number; speaker: string };
+  const words: W[] = lines
+    .flatMap((l) =>
+      (l.words ?? []).map((w) => ({
+        startMs: w.startMs,
+        endMs: w.endMs,
+        confidence: typeof w.confidence === 'number' ? w.confidence : 0.8,
+        speaker: l.speakerId ?? '',
+      })),
+    )
+    .filter((w) => Number.isFinite(w.startMs) && w.endMs > w.startMs)
+    .sort((a, b) => a.startMs - b.startMs);
+  let best: { range: TimeRange; score: number } | undefined;
+  for (let i = 0; i < words.length; i++) {
+    let speech = 0;
+    let conf = 0;
+    let pauses = 0;
+    for (let j = i; j < words.length; j++) {
+      const w = words[j]!;
+      if (w.speaker !== words[i]!.speaker) break;
+      const span = w.endMs - words[i]!.startMs;
+      if (span > maxMs) break;
+      if (j > i && w.startMs - words[j - 1]!.endMs > WINDOW_PAUSE_MS) pauses++;
+      speech += w.endMs - w.startMs;
+      conf += w.confidence;
+      if (span < minMs) continue;
+      const n = j - i + 1;
+      // Speech density × mean confidence, a long pause costing 5 %; a longer
+      // window wins ties (more of the voice for the same quality).
+      const score = (speech / span) * (conf / n) * Math.pow(0.95, pauses) + span / 1e7;
+      if (!best || score > best.score) best = { range: { startMs: words[i]!.startMs, endMs: w.endMs }, score };
+    }
+  }
+  if (!best) return undefined;
+  return { startMs: Math.max(0, best.range.startMs - WINDOW_PAD_MS), endMs: best.range.endMs + WINDOW_PAD_MS };
+}
+
 /** Join mono clips of one rate with `gapMs` of silence between them. Pure. */
 export function joinPcm(parts: readonly PcmMono[], gapMs = JOIN_GAP_MS): PcmMono {
   if (parts.length === 0) return { sampleRate: 48_000, samples: new Int16Array(0) };
@@ -184,10 +251,19 @@ export async function analyzeProjectSource(
     );
   }
   const segmentIds = selection.segmentIds ?? [];
+  const segments = await readProjectLines(audio.transcriptPath);
   if (!selection.speakerId && segmentIds.length === 0) {
-    // The whole track is too long to separate just for this; separated voices
-    // a render already made are used when they match the audio.
+    // Separated voices a render already made are used when they match the audio.
     const vocals = await deps.cachedVocals?.(projectId).catch(() => undefined);
+    // With word timings, the clearest 8-15 s of speech is cut first and its
+    // voice separated from the music (a few seconds separate quickly; the
+    // whole track would not): bestTranscriptWindow.
+    const window = bestTranscriptWindow(segments);
+    if (window && deps.media.referenceClip) {
+      return analyzeTranscriptWindow(deps, projectId, policy, vocals ?? audio.audioPath, vocals !== undefined, window, signal);
+    }
+    // No word timings (an older transcript, a recognizer without them): the
+    // whole track, the window chosen by the analysis, as before.
     return deps.prep.analyze(vocals ?? audio.audioPath, policy, {
       sourceName: 'video',
       origin: { projectId },
@@ -195,7 +271,6 @@ export async function analyzeProjectSource(
       ...(signal ? { signal } : {}),
     });
   }
-  const segments = await readProjectLines(audio.transcriptPath);
   let ranges: TimeRange[];
   let usedIds: string[];
   if (selection.speakerId) {
@@ -224,6 +299,40 @@ export async function analyzeProjectSource(
       sourceName: selection.speakerId ?? `${usedIds.length} line(s)`,
       origin: { projectId, segmentIds: usedIds, ...(selection.speakerId ? { speakerId: selection.speakerId } : {}) },
       ...(vocals ? { voicesIsolated: true } : {}),
+      ...(signal ? { signal } : {}),
+    });
+  } finally {
+    await fsp.rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+/**
+ * Cut `window` from the project's audio (or its separated voices), separate
+ * the cut's voices when they are not separated yet and separation is
+ * installed, and analyse it. Levelling to the engine's loudness happens when
+ * the window is cut for enrollment (referencePrep.cut, as for any reference).
+ */
+async function analyzeTranscriptWindow(
+  deps: SourceVoiceDeps,
+  projectId: string,
+  policy: VoiceReferencePolicy,
+  audioPath: string,
+  alreadyIsolated: boolean,
+  window: TimeRange,
+  signal?: AbortSignal,
+): Promise<ReferenceAnalysis> {
+  const scratch = path.join(deps.workRoot, `window_${crypto.randomBytes(6).toString('hex')}`);
+  await fsp.mkdir(scratch, { recursive: true });
+  try {
+    const clip = path.join(scratch, 'window.wav');
+    await deps.media.referenceClip!(audioPath, clip, { startMs: window.startMs, endMs: window.endMs, sampleRate: 48_000 }, signal);
+    const vocals =
+      !alreadyIsolated && deps.isolateVoices ? await deps.isolateVoices(projectId, clip, path.join(scratch, 'separated'), signal) : undefined;
+    const isolated = alreadyIsolated || vocals !== undefined;
+    return await deps.prep.analyze(vocals ?? clip, policy, {
+      sourceName: 'video',
+      origin: { projectId },
+      ...(isolated ? { voicesIsolated: true } : {}),
       ...(signal ? { signal } : {}),
     });
   } finally {

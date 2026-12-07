@@ -11,7 +11,17 @@ import { VoiceProfileService } from './profileService.js';
 import { VoiceProfileStore } from './profileStore.js';
 import { parseWavPcm16 } from './referenceAnalysis.js';
 import { ReferencePrep } from './referencePrep.js';
-import { analyzeProjectSource, encodePcmWav, joinPcm, pickLineRanges, speakerLineRanges } from './sourceVoices.js';
+import { NARRATED_SHORT } from '../test/narratedShort.js';
+import {
+  analyzeProjectSource,
+  bestTranscriptWindow,
+  encodePcmWav,
+  joinPcm,
+  pickLineRanges,
+  speakerLineRanges,
+  TRANSCRIPT_WINDOW_MAX_MS,
+  TRANSCRIPT_WINDOW_MIN_MS,
+} from './sourceVoices.js';
 import { makeSpeakerVoices } from './speakerVoices.js';
 
 const PROJECT = `proj_${'d'.repeat(32)}`;
@@ -69,6 +79,27 @@ describe('voices from a project video', () => {
     expect(Array.from(joinPcm([a, b], 3).samples)).toEqual([1, 2, 0, 0, 0, 3]);
     expect(() => joinPcm([a, { sampleRate: 2000, samples: new Int16Array(1) }])).toThrow();
     expect(parseWavPcm16(encodePcmWav(a)).samples).toEqual(a.samples);
+  });
+
+  it("finds the clearest 8-15 s of one speaker from the recognizer's word timings", () => {
+    const w = bestTranscriptWindow(NARRATED_SHORT)!;
+    expect(w.endMs - w.startMs).toBeGreaterThanOrEqual(TRANSCRIPT_WINDOW_MIN_MS);
+    expect(w.endMs - w.startMs).toBeLessThanOrEqual(TRANSCRIPT_WINDOW_MAX_MS + 400);
+    // A speaker change ends a window: alternate speakers every line and none is long enough.
+    const alternating = NARRATED_SHORT.map((l, i) => ({ ...l, speakerId: i % 2 ? 'speaker_B' : 'speaker_A' }));
+    expect(bestTranscriptWindow(alternating)).toBeUndefined();
+    // No word timings, no window (the analysis chooses, as before).
+    expect(bestTranscriptWindow(NARRATED_SHORT.map(({ words: _w, ...l }) => l))).toBeUndefined();
+  });
+
+  it('prefers dense, confident speech over a window with long pauses or unsure words', () => {
+    const words = (from: number, n: number, step: number, confidence: number) =>
+      Array.from({ length: n }, (_, i) => ({ word: 'w', startMs: from + i * step, endMs: from + i * step + 300, confidence }));
+    const sparse = { startMs: 0, endMs: 10_000, words: words(0, 12, 900, 0.99) }; // 600 ms pauses
+    const unsure = { startMs: 20_000, endMs: 30_000, words: words(20_000, 30, 320, 0.5) };
+    const clear = { startMs: 40_000, endMs: 50_000, words: words(40_000, 30, 320, 0.98) };
+    const w = bestTranscriptWindow([sparse, unsure, clear])!;
+    expect(w.startMs).toBeGreaterThanOrEqual(40_000 - 200);
   });
 
   describe('end to end with a fake ffmpeg', () => {
@@ -150,6 +181,37 @@ describe('voices from a project video', () => {
       expect(Math.abs(a.durationMs - 12_000)).toBeLessThan(5);
       const raw = await analyzeProjectSource({ ...deps(), cachedVocals: async () => undefined }, PROJECT, POLICY);
       expect(Math.abs(raw.durationMs - 30_000)).toBeLessThan(5);
+    });
+
+    it('with word timings, cuts the clearest 8-15 s of the track and separates only that', async () => {
+      // A narrated short's transcript (word timings, one speaker) over the 30 s track.
+      const lines = NARRATED_SHORT.slice(0, 9);
+      await fsp.writeFile(path.join(tmp, 'p', 'source.json'), JSON.stringify({ segments: lines }));
+      const window = bestTranscriptWindow(lines)!;
+      const isolateVoices = vi.fn(async (_id: string, wav: string, workDir: string) => {
+        await fsp.mkdir(workDir, { recursive: true });
+        const out = path.join(workDir, 'vocals.wav');
+        await fsp.copyFile(wav, out);
+        expect(path.basename(wav)).toBe('window.wav');
+        return out;
+      });
+      const a = await analyzeProjectSource({ ...deps(), isolateVoices }, PROJECT, POLICY);
+      expect(media.referenceClip.mock.calls[0]![2]).toMatchObject({ startMs: window.startMs, endMs: window.endMs });
+      expect(isolateVoices).toHaveBeenCalledTimes(1);
+      expect(a.voicesIsolated).toBe(true);
+      expect(Math.abs(a.durationMs - (window.endMs - window.startMs))).toBeLessThan(5);
+      expect(a.origin).toEqual({ projectId: PROJECT });
+      // The scratch is gone; only the analysis remains.
+      expect((await fsp.readdir(path.join(tmp, 'work'))).every((n) => n.startsWith('va_'))).toBe(true);
+
+      // Separated voices a render made: the window is cut from them, nothing separated again.
+      const vocals = path.join(tmp, 'p', 'vocals.wav');
+      await fsp.writeFile(vocals, tone(30_000));
+      isolateVoices.mockClear();
+      const b = await analyzeProjectSource({ ...deps(), isolateVoices, cachedVocals: async () => vocals }, PROJECT, POLICY);
+      expect(media.referenceClip.mock.calls.some((c) => c[0] === vocals && c[2].startMs === window.startMs)).toBe(true);
+      expect(isolateVoices).not.toHaveBeenCalled();
+      expect(b.voicesIsolated).toBe(true);
     });
 
     it('analyses the whole track without lines, and says when audio is not ready', async () => {

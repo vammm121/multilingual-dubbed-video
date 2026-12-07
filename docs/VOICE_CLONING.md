@@ -83,6 +83,15 @@ separated speech a render has already made, when there is one. Without the
 engine, or when another dub is using the graphics card, the lines are used as
 they are.
 
+When **Whole track** is chosen and the transcript has word timings (AssemblyAI,
+Whisper word timestamps, any STT that returns them), the app no longer hands
+the whole track to the analysis: it picks the clearest 8–15 seconds of one
+speaker (`sourceVoices.bestTranscriptWindow`: densest speech, fewest pauses,
+most confident words, never across a speaker change), cuts that part from the
+separated speech a render made — or separates just that part — and levels it
+like any reference. Without word timings it falls back to the whole track as
+before.
+
 ## A good recording
 
 | What the app says | What it means | What to do |
