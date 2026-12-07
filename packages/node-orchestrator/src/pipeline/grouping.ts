@@ -309,6 +309,29 @@ export function maxGroupDriftMs(): number {
   return envInt('VD_TTS_GROUP_MAX_DRIFT_MS', DEFAULT_MAX_GROUP_DRIFT_MS);
 }
 
+/** Drift tolerated inside a detected continuous narration group. */
+export const DEFAULT_NARRATION_MAX_GROUP_DRIFT_MS = 1_800;
+
+/** Env-overridable narration drift cap (VD_TTS_NARRATION_MAX_DRIFT_MS). */
+export function narrationMaxGroupDriftMs(): number {
+  return envInt('VD_TTS_NARRATION_MAX_DRIFT_MS', DEFAULT_NARRATION_MAX_GROUP_DRIFT_MS);
+}
+
+/** Detect many same-speaker cues that form one continuous narration. */
+export function isContinuousNarration(segments: readonly GroupableSegmentInput[]): boolean {
+  const voiced = segments.filter((s) => s.text.trim().length > 0);
+  if (voiced.length < 8) return false;
+  const pairs = voiced.slice(1).map((s, i) => ({
+    gapMs: s.startMs - voiced[i]!.endMs,
+    sameSpeaker: s.speakerId === voiced[i]!.speakerId,
+  }));
+  if (pairs.length === 0) return false;
+  // A 500 ms pause is common in ordinary dialogue; narration has a tighter cadence.
+  const nearPairs = pairs.filter((p) => p.gapMs >= 0 && p.gapMs <= 400);
+  const sameSpeakerPairs = pairs.filter((p) => p.sameSpeaker);
+  return nearPairs.length / pairs.length >= 0.8 && sameSpeakerPairs.length / pairs.length >= 0.8;
+}
+
 /**
  * Estimate the worst voice-vs-subtitle drift (ms) inside a multi-cue group.
  *

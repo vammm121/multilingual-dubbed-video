@@ -125,7 +125,9 @@ import { isSong, songMixPlan, songUnits } from '../songs/songLines.js';
 import { recordSongSuggestions } from '../songs/songSuggestions.js';
 import {
   estimateGroupDriftMs,
+  isContinuousNarration,
   maxGroupDriftMs,
+  narrationMaxGroupDriftMs,
   planSynthesisGroups,
   retimeCuesToVoice,
   singletonGroups,
@@ -2899,10 +2901,18 @@ export class PipelineRunner {
     // speaks them with ONE coherent intonation contour instead of resetting its
     // prosody at every subtitle cue (see grouping.ts). The plan is persisted so
     // alignment/mix/editor know which cues share a WAV.
-    const groups = planSynthesisGroups(toGroupInputs(segments), {
+    const groupInputs = toGroupInputs(segments);
+    const continuousNarration = isContinuousNarration(groupInputs);
+    const groups = planSynthesisGroups(groupInputs, {
       enabled: project.settings.synthesisGrouping !== false,
+      ...(continuousNarration ? { maxSegments: 6, maxWindowMs: 18_000 } : {}),
     });
     await writeGroups(paths.synthesisGroupsJson, groups);
+    if (continuousNarration) {
+      this.deps.logger.info(
+        `Detected continuous narration (${segments.length} cue(s)); using extended TTS groups to preserve the reading rhythm.`,
+      );
+    }
     const unspoken = segments.filter((s) => !hasSpeakableText(s.translatedText ?? s.sourceText));
     if (unspoken.length > 0) {
       const examples = [...new Set(unspoken.map((s) => (s.translatedText ?? s.sourceText ?? '').trim() || '(empty)'))].slice(0, 3);
@@ -2942,7 +2952,7 @@ export class PipelineRunner {
     // that real durations are known, estimate each multi-cue group's worst
     // member drift and DEGROUP the offenders — re-synthesizing their cues
     // individually so every cue's audio starts exactly at its subtitle.
-    const driftCap = maxGroupDriftMs();
+    const driftCap = continuousNarration ? narrationMaxGroupDriftMs() : maxGroupDriftMs();
     const memberInfo = segments.map((s) => ({
       id: s.id,
       startMs: s.startMs,

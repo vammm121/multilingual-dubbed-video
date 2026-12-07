@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   estimateGroupDriftMs,
+  isContinuousNarration,
   planSynthesisGroups,
   rateForGroup,
   retimeCuesToVoice,
@@ -222,5 +223,23 @@ describe('retimeCuesToVoice (subtitle sync to the dub)', () => {
       ]).size,
     ).toBe(0);
     expect(retimeCuesToVoice([group], new Map(), members).size).toBe(0);
+  });
+});
+
+describe('isContinuousNarration', () => {
+  it('detects many same-speaker cues with short gaps', () => {
+    const segments = Array.from({ length: 9 }, (_, i) => seg(`seg_${i}`, i * 1100, i * 1100 + 1000, 'words', 'A'));
+    expect(isContinuousNarration(segments)).toBe(true);
+  });
+
+  it('does not classify turn-taking dialogue as narration', () => {
+    const segments = Array.from({ length: 9 }, (_, i) =>
+      seg(`seg_${i}`, i * 2200, i * 2200 + 1000, 'words', i % 2 === 0 ? 'A' : 'B'),
+    );
+    expect(isContinuousNarration(segments)).toBe(false);
+  });
+
+  it('does not classify a short transcript as narration', () => {
+    expect(isContinuousNarration([seg('seg_1', 0, 1000, 'one', 'A')])).toBe(false);
   });
 });
