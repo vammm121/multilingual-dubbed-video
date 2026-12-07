@@ -156,6 +156,8 @@ import { listNeuralVoicesForLanguage } from './setup/neuralVoicesCatalog.js';
 import { listOmnivoiceForLanguage } from './setup/omnivoicesCatalog.js';
 import { VoicePreviewCache } from './voices/previewCache.js';
 import { registerProfileRoutes } from './voices/profileRoutes.js';
+import type { SourceVoiceDeps } from './voices/sourceVoices.js';
+import { makeVoiceFromVideo } from './voices/voiceFromVideo.js';
 import { VoiceProfileService } from './voices/profileService.js';
 import { PROFILE_FILES, VoiceProfileStore } from './voices/profileStore.js';
 import {
@@ -707,11 +709,57 @@ export async function createServer(options: CreateServerOptions = {}): Promise<F
   // and for the settings that ask for the watermark to be blurred by itself.
   const pictures = new PictureDetectionService({ store });
 
+  // A project's own speech, for the voices made from it (voices/sourceVoices.ts).
+  // Separating the voices of a cut never fails it: busy (another dub holds
+  // the GPU) or broken, the cut is used as it is, unless the user cancelled.
+  const isolateWith =
+    (run: <T>(projectId: string, fn: () => Promise<T>) => Promise<T>): NonNullable<SourceVoiceDeps['isolateVoices']> =>
+    async (projectId, wavPath, workDir, signal) => {
+      if (!(await separation.available?.().catch(() => false))) return undefined;
+      try {
+        const out = await run(projectId, () => separation.separate(wavPath, workDir, signal));
+        return out?.vocalsPath;
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        console.warn(`[separation] Separating a voice reference failed (${String(err)}); using the lines as they are.`);
+        return undefined;
+      }
+    };
+  const projectSourceVoices: SourceVoiceDeps = {
+    projectAudio: async (projectId) => {
+      if (!(await store.exists(projectId).catch(() => false))) return undefined;
+      const paths = store.paths(projectId);
+      return { audioPath: paths.originalWav, transcriptPath: paths.sourceJson };
+    },
+    media,
+    prep: referencePrep,
+    workRoot: join(config.configDir, 'voices', 'work'),
+    // From the editor: under the project's editor lane.
+    isolateVoices: isolateWith((projectId, fn) => orchestrator.runEditorJob(projectId, fn)),
+    cachedVocals: async (projectId) => {
+      const paths = store.paths(projectId);
+      return currentVocals(paths.originalWav, paths.audioDir);
+    },
+  };
+
   const orchestrator =
     options.orchestrator ??
     new LocalJobOrchestrator({
       config,
       warningInbox,
+      // The voice of the person in the video, made inside its dub before the
+      // translation (voices/voiceFromVideo.ts): under the dub's own engine
+      // owner, which an editor lane would be refused by.
+      voiceFromVideo: (project, signal) =>
+        makeVoiceFromVideo(
+          {
+            source: { ...projectSourceVoices, isolateVoices: isolateWith((_projectId, fn) => fn()) },
+            service: voiceProfiles,
+            list: (projectId) => voiceProfileStore.list(projectId),
+          },
+          project,
+          signal,
+        ),
       // "Find the watermark and blur it" at render (picture/watermarkAuto.ts).
       watermark: { detect: (id: string, opts?: { tail?: boolean }) => pictures.detectNow(id, opts ?? {}) },
       // The user's voices kept for one main character (voices/mainOnly.ts).
@@ -1286,34 +1334,7 @@ export async function createServer(options: CreateServerOptions = {}): Promise<F
     store: voiceProfileStore,
     service: voiceProfiles,
     prep: referencePrep,
-    source: {
-      projectAudio: async (projectId) => {
-        if (!(await store.exists(projectId).catch(() => false))) return undefined;
-        const paths = store.paths(projectId);
-        return { audioPath: paths.originalWav, transcriptPath: paths.sourceJson };
-      },
-      media,
-      prep: referencePrep,
-      workRoot: join(config.configDir, 'voices', 'work'),
-      // Separate the voices of the joined lines when separation is installed.
-      // Never a reason to fail: busy (another dub holds the GPU) or broken, the
-      // lines are used as they are, unless the user cancelled.
-      isolateVoices: async (projectId, wavPath, workDir, signal) => {
-        if (!(await separation.available?.().catch(() => false))) return undefined;
-        try {
-          const out = await orchestrator.runEditorJob(projectId, () => separation.separate(wavPath, workDir, signal));
-          return out?.vocalsPath;
-        } catch (err) {
-          if (signal?.aborted) throw err;
-          console.warn(`[separation] Separating a voice reference failed (${String(err)}); using the lines as they are.`);
-          return undefined;
-        }
-      },
-      cachedVocals: async (projectId) => {
-        const paths = store.paths(projectId);
-        return currentVocals(paths.originalWav, paths.audioDir);
-      },
-    },
+    source: projectSourceVoices,
     // New speaker voices join the table (replacing those speakers' old ones);
     // the orchestrator marks the lines whose voice that changes.
     assignSpeakerVoices: async (projectId, assignments) => {

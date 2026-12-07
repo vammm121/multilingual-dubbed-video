@@ -8,6 +8,7 @@ import type { DownloadSource } from './download.js';
 import type { SeriesInfo, SeriesSettings } from './series.js';
 import type { MediaInfo } from './media.js';
 import type { BlurRegion, WatermarkAutoSettings } from './picture.js';
+import type { VoiceConsent } from './voices.js';
 
 /**
  * A BCP-47-ish language code such as `"en"`, `"en-US"`, or `"vi-VN"`.
@@ -185,6 +186,24 @@ export interface SubtitleStyle {
   coverHeightPercent?: number;
 }
 
+/** {@link ProjectSettings.voiceFromVideo}. */
+export interface VoiceFromVideo {
+  /**
+   * The source-video declaration (relation `source-video`) as the user
+   * accepted it in New project; checked again (its version) when the project
+   * is created, and stored with the voice when it is made.
+   */
+  consent: VoiceConsent;
+  /** The language the declaration was shown in. */
+  locale: 'vi' | 'en';
+  /**
+   * Set by the pipeline once the voice is made: a run after that (a resume, a
+   * re-dub) never makes a second one, even when the project voice was changed
+   * by hand since.
+   */
+  profileId?: string;
+}
+
 /** All user-configurable settings for a dubbing project. */
 export interface ProjectSettings {
   /** Source (spoken) language of the input video. */
@@ -203,6 +222,18 @@ export interface ProjectSettings {
   ttsProviderId: string;
   /** Optional explicit TTS voice id. */
   ttsVoiceId?: string;
+  /**
+   * Dub with the voice of the person in the video, from the first run: right
+   * after speech-to-text, before the lines are translated, the pipeline makes
+   * a voice of the clearest 8-15 s of speech (as Editor → "Copy the speaker's
+   * voice…" on the whole track), keeps it in the project, and makes it the
+   * project voice, so the voice's pace is measured and the lines are sized for
+   * it in the same run (no dub with a stock voice first, no second
+   * translation). One voice for the whole video. Chosen in New project with the
+   * source-video declaration; a voice that cannot be made (too little speech,
+   * the engine missing or busy) leaves the voice chosen there, with a warning.
+   */
+  voiceFromVideo?: VoiceFromVideo;
   /** Optional STT model override (e.g. "small", "medium"). */
   sttModel?: string;
   /** Keep the original background audio underneath the dub. */

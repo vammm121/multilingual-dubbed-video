@@ -181,6 +181,8 @@ export function etaSeconds(startedAtIso: string, progressPercent: number, now = 
 }
 
 export interface OrchestratorDeps {
+  /** Make the voice of the person in the video inside its dub (RunnerDeps.voiceFromVideo). */
+  voiceFromVideo?: RunnerDeps['voiceFromVideo'];
   /**
    * The user's voices kept for one main character (VoiceProfile.mainOnly), id
    * to name: a settings change that makes one a default voice or gives it to
@@ -655,6 +657,7 @@ export class LocalJobOrchestrator implements JobOrchestrator {
       ...(this.deps.warningInbox ? { warningInbox: this.deps.warningInbox } : {}),
       ...(this.deps.watermark ? { watermark: this.deps.watermark } : {}),
       ...(opts.gpuBreak ? { gpuBreak: opts.gpuBreak } : {}),
+      ...(this.deps.voiceFromVideo ? { voiceFromVideo: this.deps.voiceFromVideo } : {}),
     };
     return { runner: new PipelineRunner(deps), bus, logger };
   }

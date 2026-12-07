@@ -16,10 +16,18 @@
  * `requiresEnginePack` family id — so the classification cannot drift from the
  * eviction behaviour it is protecting against.
  */
-import { PIPELINE_STEP_IDS, pipelineStepIndex, type PipelineState, type PipelineStepId, type ProjectSettings } from '@videodubber/shared';
+import {
+  PIPELINE_STEP_IDS,
+  pipelineStepIndex,
+  VOICE_ENGINE_PROVIDER,
+  type PipelineState,
+  type PipelineStepId,
+  type ProjectSettings,
+} from '@videodubber/shared';
 import { isHeavyEngineFamily } from '../engines/engineManager.js';
 import { POINTS_PER_CLOUD_RUN, POINTS_PER_LOCAL_RUN } from '../system/capacity.js';
 import type { ProviderRegistry } from '../providers/registry.js';
+import { VOICE_FROM_VIDEO_ENGINE, voiceFromVideoPending } from '../voices/voiceFromVideo.js';
 
 /** What a run will demand of this machine. */
 export interface RunWorkload {
@@ -106,10 +114,15 @@ export function classifyWorkload(
   const fromIndex = opts.fromStep ? pipelineStepIndex(opts.fromStep) : 0;
   const willRun = (step: PipelineStepId): boolean => pipelineStepIndex(step) >= fromIndex;
 
+  // A voice still to be made from the video (settings.voiceFromVideo) is made
+  // and measured in the translation step, and speaks the dub: the cloning
+  // engine is the run's voice engine, and the translation step uses it.
+  const voicePending = willRun(PHASE_STEP.translation) && voiceFromVideoPending({ settings });
+  const ttsProviderId = voicePending ? VOICE_ENGINE_PROVIDER[VOICE_FROM_VIDEO_ENGINE] : settings.ttsProviderId;
   const providers: Traits[] = [];
   if (willRun(PHASE_STEP.stt)) providers.push(registry.getStt(settings.sttProviderId));
   if (willRun(PHASE_STEP.translation)) providers.push(registry.getTranslation(settings.translationProviderId));
-  if (willRun(PHASE_STEP.tts)) providers.push(registry.getTts(settings.ttsProviderId));
+  if (willRun(PHASE_STEP.tts) || voicePending) providers.push(registry.getTts(ttsProviderId));
   // The refine step only runs when configured; an unset id must NOT resolve to
   // the default translation provider (registry.get* falls back), or every
   // project would inherit its cost.
@@ -152,7 +165,7 @@ export function classifyWorkload(
   // Step by step: which ones start a heavy engine for this run.
   const heavySteps: PipelineStepId[] = [];
   const ctxHeavy = heavy(opts.contextEngine?.requiresEnginePack);
-  const ttsHeavy = heavy((registry.getTts(settings.ttsProviderId) as Traits).requiresEnginePack);
+  const ttsHeavy = heavy((registry.getTts(ttsProviderId) as Traits).requiresEnginePack);
   if (
     willRun(PHASE_STEP.stt) &&
     (heavy((registry.getStt(settings.sttProviderId) as Traits).requiresEnginePack) ||
@@ -161,6 +174,8 @@ export function classifyWorkload(
     heavySteps.push('stt');
   }
   if (willRun(PHASE_STEP.translation) && (heavy((registry.getTranslation(settings.translationProviderId) as Traits).requiresEnginePack) || ctxHeavy)) {
+    heavySteps.push('translation');
+  } else if (voicePending && ttsHeavy) {
     heavySteps.push('translation');
   }
   // Refine also gives the lines that still fail the checks a second try with

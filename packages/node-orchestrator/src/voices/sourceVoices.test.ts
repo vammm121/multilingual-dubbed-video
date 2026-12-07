@@ -23,6 +23,8 @@ import {
   TRANSCRIPT_WINDOW_MIN_MS,
 } from './sourceVoices.js';
 import { makeSpeakerVoices } from './speakerVoices.js';
+import { makeVoiceFromVideo, sanitizeVoiceFromVideo, voiceFromVideoPending, voiceFromVideoProvider } from './voiceFromVideo.js';
+import type { Project } from '@videodubber/shared';
 
 const PROJECT = `proj_${'d'.repeat(32)}`;
 const POLICY = { minSpeechMs: 3000, idealMs: 8000, maxMs: 8000, transcript: 'unused' as const };
@@ -132,7 +134,8 @@ describe('voices from a project video', () => {
       await fsp.rm(tmp, { recursive: true, force: true });
     });
 
-    const deps = () => ({
+    const deps = () => deps0();
+    const deps0 = () => ({
       projectAudio: async (id: string) =>
         id === PROJECT ? { audioPath: path.join(tmp, 'p', 'original.wav'), transcriptPath: path.join(tmp, 'p', 'source.json') } : undefined,
       media,
@@ -345,6 +348,72 @@ describe('voices from a project video', () => {
         await expect(
           makeSpeakerVoices({ source: deps(), service: cloning(), assign: vi.fn() }, PROJECT, POLICY, { consent }),
         ).rejects.toThrow(/no speakers yet/);
+      });
+    });
+
+    describe('the voice of the person in the video, inside a dub (voiceFromVideo.ts)', () => {
+      const settings = (consent = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, locale: 'vi' })!) =>
+        ({ id: PROJECT, settings: { sourceLanguage: 'en', voiceFromVideo: consent } }) as unknown as Project;
+
+      function service(laneJob: ReturnType<typeof vi.fn>) {
+        const store = new VoiceProfileStore(path.join(tmp, 'config'), path.join(tmp, 'projects'));
+        const registry = new ProviderRegistry();
+        registry.registerTts({
+          id: 'vieneu-tts',
+          displayName: 'VieNeu',
+          isLocal: true,
+          enroll: async (_r: string, out: string) => {
+            await fsp.writeFile(out, 'npz');
+            return { fingerprint: 'c'.repeat(64), engineVersion: '3.8.4' };
+          },
+          synthesizeSegments: async () => ({ segments: [] }),
+        } as never);
+        return {
+          store,
+          service: new VoiceProfileService({ store, prep, registry: () => registry, projectExists: async () => true, laneJob: laneJob as never }),
+        };
+      }
+
+      it('makes one voice of the whole track under the dub\'s own engine owner, and takes it again rather than making a second', async () => {
+        const laneJob = vi.fn(async (_owner: string, fn: () => Promise<unknown>) => fn());
+        const { store, service: svc } = service(laneJob);
+        const deps = { source: deps0(), service: svc, list: (id: string) => store.list(id) };
+        const made = await makeVoiceFromVideo(deps, settings());
+        expect(made).toMatchObject({
+          name: 'Giọng người trong video',
+          engine: 'vieneu',
+          scope: { kind: 'project', projectId: PROJECT },
+          source: { kind: 'project-speaker' },
+          referenceLanguage: 'en',
+        });
+        expect(made.consent.relation).toBe('source-video');
+        // Never an owner of its own: the dub holds the lane, which would refuse it.
+        expect(laneJob).not.toHaveBeenCalled();
+        expect(voiceFromVideoProvider(made)).toBe('vieneu-tts');
+        // A run that stopped before the project took it finds it again.
+        const again = await makeVoiceFromVideo(deps, settings());
+        expect(again.id).toBe(made.id);
+        expect((await store.list(PROJECT)).filter((p) => p.scope.kind === 'project')).toHaveLength(1);
+      });
+
+      it('refuses a video with too little clear speech', async () => {
+        await fsp.writeFile(path.join(tmp, 'p', 'original.wav'), tone(1500));
+        const { store, service: svc } = service(vi.fn());
+        await expect(makeVoiceFromVideo({ source: deps0(), service: svc, list: (id) => store.list(id) }, settings())).rejects.toMatchObject({
+          appError: { code: 'VOICE_REFERENCE_REJECTED' },
+        });
+        expect(await store.list(PROJECT)).toEqual([]);
+      });
+
+      it('is pending only while it has not been made and the project voice is not one of the user\'s', () => {
+        const vfv = settings().settings.voiceFromVideo!;
+        expect(voiceFromVideoPending({ settings: { voiceFromVideo: vfv } } as never)).toBe(true);
+        expect(voiceFromVideoPending({ settings: { voiceFromVideo: { ...vfv, profileId: 'vp_x.1' } } } as never)).toBe(false);
+        expect(voiceFromVideoPending({ settings: { voiceFromVideo: vfv, ttsVoiceId: 'vp_lib.1' } } as never)).toBe(false);
+        expect(voiceFromVideoPending({ settings: {} } as never)).toBe(false);
+        expect(sanitizeVoiceFromVideo(undefined)).toBeUndefined();
+        expect(sanitizeVoiceFromVideo(false)).toBeUndefined();
+        expect(() => sanitizeVoiceFromVideo({ locale: 'vi' })).toThrow(/Confirm/);
       });
     });
 

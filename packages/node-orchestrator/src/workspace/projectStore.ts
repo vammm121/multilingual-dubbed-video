@@ -18,6 +18,7 @@ import { sanitizeBranding } from '../branding/sanitize.js';
 import { sanitizeBlurRegions } from '../picture/pictureSanitize.js';
 import { sanitizeWatermarkAuto } from '../picture/watermarkAuto.js';
 import { sanitizeSeriesSettings } from '../series/seriesSanitize.js';
+import { sanitizeVoiceFromVideo } from '../voices/voiceFromVideo.js';
 import { renameReplacing } from '../fsRename.js';
 import {
   AppErrorException,
@@ -95,10 +96,13 @@ function normalizedSettings(input: ProjectSettings): ProjectSettings {
   }
   // Logo and greeting are checked field by field; a broken choice is dropped.
   // So are the regions hidden in the render (picture options).
-  const { branding: rawBranding, blurRegions: rawRegions, watermarkAuto: rawAuto, ...rest } = input;
+  const { branding: rawBranding, blurRegions: rawRegions, watermarkAuto: rawAuto, voiceFromVideo: rawVoice, ...rest } = input;
   const branding = sanitizeBranding(rawBranding);
   const blurRegions = sanitizeBlurRegions(rawRegions);
   const watermarkAuto = sanitizeWatermarkAuto(rawAuto);
+  // The voice from the video: the declaration checked here (a stale one stops
+  // the project being made, so the user reads it again), not at the dub.
+  const voiceFromVideo = sanitizeVoiceFromVideo(rawVoice);
   return {
     ...rest,
     sourceLanguage,
@@ -106,6 +110,7 @@ function normalizedSettings(input: ProjectSettings): ProjectSettings {
     ...(branding ? { branding } : {}),
     ...(blurRegions ? { blurRegions } : {}),
     ...(watermarkAuto ? { watermarkAuto } : {}),
+    ...(voiceFromVideo ? { voiceFromVideo } : {}),
   };
 }
 

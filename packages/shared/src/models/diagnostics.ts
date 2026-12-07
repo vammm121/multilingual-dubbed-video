@@ -116,6 +116,8 @@ export type ProjectWarningCode =
   | 'speech-map-failed'
   /** An advert tail: from a time to the end the same banner stays on the picture; speech-to-text (and a series) stopped there. */
   | 'ad-tail'
+  /** The voice of the person in the video could not be made before translation: the voice chosen in New project dubs it. */
+  | 'voice-from-video-failed'
   /** Anything else worth knowing (the message says what). */
   | 'other';
 

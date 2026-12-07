@@ -60,6 +60,7 @@ import {
   type Project,
   type TranscriptSegment,
   type TranslationDocContext,
+  type VoiceProfile,
 } from '@videodubber/shared';
 import { alignSegments, summarizeAlignment, type AlignInputSegment } from '../alignment/align.js';
 import { setLaneWaitReporter, type LaneWait } from '../engines/engineOwner.js';
@@ -187,6 +188,7 @@ import {
 } from './burnedInTranscript.js';
 import { hearWindow, RETRANSCRIBE_WINDOW_MS, silenceTest, type HearDeps } from './retranscribe.js';
 import { lockedTranslations } from './lockedLines.js';
+import { voiceFromVideoPending, voiceFromVideoProvider } from '../voices/voiceFromVideo.js';
 import { detectLineSpeakers, readSpeakerProfiles, speakerDetectionProgress } from './diarization.js';
 import { hasSpeakableText, writeSilentClip } from './speakable.js';
 import { findLoopRanges, repairLoops, type LoopRange, type RepairedRange } from './loopRepair.js';
@@ -270,6 +272,13 @@ export interface RunnerDeps {
    * keeps the lane it took until it ends or hands over after its last heavy step.
    */
   gpuBreak?: (at: GpuBreak) => void;
+  /**
+   * Make the voice of the person in the video inside this run, under its
+   * engine owner (voices/voiceFromVideo.ts makeVoiceFromVideo), for
+   * settings.voiceFromVideo. Absent: such a project is dubbed with the voice
+   * chosen in New project, with a warning.
+   */
+  voiceFromVideo?: (project: Project, signal: AbortSignal) => Promise<VoiceProfile>;
 }
 
 /**
@@ -910,6 +919,9 @@ export class PipelineRunner {
         };
 
         try {
+          // The voice of the person in the video, made before the lines are
+          // sized for a voice (calibrateVoiceRate, then the translation).
+          if (stepId === 'translation') project = await this.voiceFromVideoFirst(project, options.signal, onProgress);
           await this.executeStep(stepId, project, paths, options.signal, onProgress);
         } catch (err) {
           // Pausing (or the app closing) aborts the run's signal: that stops the
@@ -1829,6 +1841,62 @@ export class PipelineRunner {
       project.settings.targetLanguage,
       sourceTempo !== undefined ? { sourceTempo } : {},
     );
+  }
+
+  /**
+   * settings.voiceFromVideo: make the voice of the person in the video now,
+   * after speech-to-text (it is made from the transcript's clearest 8-15 s)
+   * and before the translation, then make it the project voice, so the voice
+   * is calibrated and the lines are sized for it in this same run
+   * (voices/voiceFromVideo.ts). Once per project: `profileId` is kept in the
+   * setting, and a voice of the whole track made by a run that stopped before
+   * saving it is taken rather than made again. A series part never makes one
+   * (each part would get a voice of its own).
+   *
+   * Never fails the run: a voice that cannot be made (too little clear
+   * speech, the engine not installed, busy or failing, a declaration out of
+   * date) is a warning, and the voice chosen in New project dubs the video. A
+   * cancel propagates.
+   */
+  private async voiceFromVideoFirst(project: Project, signal: AbortSignal, onProgress: StepProgress): Promise<Project> {
+    if (!voiceFromVideoPending(project)) return project;
+    const failed = (reason: string): Project => {
+      onProgress.warn?.({
+        code: 'voice-from-video-failed',
+        key: 'warning.voice-from-video-failed',
+        params: { reason },
+        message: `The voice of the person in the video could not be made (${reason}): the dub uses the voice chosen in New project. Make it in the editor (Project → Copy the speaker's voice…) and redo from translation.`,
+      });
+      return project;
+    };
+    if (project.series?.role === 'part') {
+      this.deps.logger.info('A series part uses the voice its series was given: no voice is made from this part.');
+      return project;
+    }
+    if (!this.deps.voiceFromVideo) return failed('this build cannot make voices');
+    throwIfCancelled(signal);
+    this.deps.logger.info("Making the voice of the person in the video (its clearest 8-15 s of speech) before translating...");
+    let profile: VoiceProfile;
+    try {
+      profile = await this.deps.voiceFromVideo(project, signal);
+    } catch (err) {
+      if (signal.aborted) throw err;
+      return failed(toAppError(err).message);
+    }
+    throwIfCancelled(signal);
+    const fresh = await this.current(project);
+    const vfv = fresh.settings.voiceFromVideo ?? project.settings.voiceFromVideo!;
+    const saved = await this.deps.store.saveProject({
+      ...fresh,
+      settings: {
+        ...fresh.settings,
+        ttsProviderId: voiceFromVideoProvider(profile),
+        ttsVoiceId: profile.id,
+        voiceFromVideo: { ...vfv, profileId: profile.id },
+      },
+    });
+    this.deps.logger.info(`The video's voice "${profile.name}" is the project voice now: it is measured and the lines are sized for it.`);
+    return saved;
   }
 
   /**

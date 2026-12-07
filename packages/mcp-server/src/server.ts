@@ -455,6 +455,10 @@ export function createVideoDubberServer(opts: VideoDubberServerOptions): McpServ
       `subtitles ${s.subtitleExportMode}`,
       ...(s.reviewBeforeSynthesis ? ['pauses for review before voicing'] : []),
       ...(s.holdFlaggedLines ? ['stops before voicing while lines fail the translation checks'] : []),
+      // Chosen in the app only (it carries the user's declaration): said, never set here.
+      ...(s.voiceFromVideo
+        ? [s.voiceFromVideo.profileId ? `dubbed with the voice made from the video (${s.voiceFromVideo.profileId})` : 'makes the voice of the person in the video before translating']
+        : []),
       ...(s.blurRegions?.length ? [`hides ${s.blurRegions.length} part(s) of the picture`] : []),
       ...(s.watermarkAuto ? [`finds the watermark and ${s.watermarkAuto.mode === 'pixelate' ? 'pixelates' : s.watermarkAuto.mode === 'delogo' ? 'removes' : 'blurs'} it`] : []),
       ...(s.burnSubtitleStyle?.coverOriginal

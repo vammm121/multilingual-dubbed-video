@@ -18,7 +18,8 @@ describe('cleanPresetInput', () => {
     const clean = cleanPresetInput({
       name: '  Kênh A ',
       targetLanguage: 'vi-VN',
-      settings: { targetLanguage: 'en', ttsVoiceId: 'v1', subtitleExportMode: 'burned-in' },
+      // The voice from the video is never kept: its declaration is about one video.
+      settings: { targetLanguage: 'en', ttsVoiceId: 'v1', subtitleExportMode: 'burned-in', voiceFromVideo: { locale: 'vi' } },
       start: true,
       junk: 1,
     });

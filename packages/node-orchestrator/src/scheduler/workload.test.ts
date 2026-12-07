@@ -141,3 +141,29 @@ describe('isHeavyPack', () => {
     expect(isHeavyPack('llama-cpp-vulkan', 'local-llm')).toBe(true);
   });
 });
+
+describe('classifyWorkload and the voice of the person in the video', () => {
+  // Piper chosen in New project, the voice to be made from the video: the
+  // run makes it (VieNeu 3.8 on the GPU here) in the translation step and
+  // dubs with it, so it is admitted as heavy from translation on.
+  const byId = {
+    getStt: () => local(),
+    getTranslation: () => local(),
+    getTts: (id: string) => (id === 'vieneu-tts' ? local('vieneu-tts') : local()),
+  } as unknown as ProviderRegistry;
+  const piper = { ...settings, ttsProviderId: 'piper-local' } as ProjectSettings;
+  const vfv = { consent: {}, locale: 'vi' } as unknown as NonNullable<ProjectSettings['voiceFromVideo']>;
+  const gpu = { gpuFamilies: new Set(['vieneu-tts']) };
+
+  it('counts the cloning engine for the translation and the voices while the voice is still to be made', () => {
+    const w = classifyWorkload({ ...piper, voiceFromVideo: vfv }, byId, gpu);
+    expect(w.needsHeavyEngine).toBe(true);
+    expect(w.heavySteps).toEqual(['translation', 'tts', 'alignment']);
+    expect(classifyWorkload(piper, byId, gpu).needsHeavyEngine).toBe(false);
+  });
+
+  it('once made, the project voice is what it is', () => {
+    const made = { ...piper, voiceFromVideo: { ...vfv, profileId: 'vp_x.1' } };
+    expect(classifyWorkload(made, byId, gpu).needsHeavyEngine).toBe(false);
+  });
+});

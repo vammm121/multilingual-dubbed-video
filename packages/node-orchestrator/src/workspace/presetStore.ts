@@ -93,8 +93,9 @@ export function cleanPresetInput(raw: unknown): DubPresetInput {
     targetLanguage,
     ...(typeof r['sourceLanguage'] === 'string' && r['sourceLanguage'].trim() ? { sourceLanguage: r['sourceLanguage'].trim() } : {}),
     // The languages live outside `settings`, so the preset has one place for each.
+    // The voice from the video is never kept: its declaration is about one video.
     settings: Object.fromEntries(
-      Object.entries(settings).filter(([k]) => k !== 'sourceLanguage' && k !== 'targetLanguage'),
+      Object.entries(settings).filter(([k]) => k !== 'sourceLanguage' && k !== 'targetLanguage' && k !== 'voiceFromVideo'),
     ) as Partial<ProjectSettings>,
     ...(outputDir ? { outputDir } : {}),
     ...(r['start'] === true ? { start: true } : {}),

@@ -31,6 +31,7 @@ export type {
   PipelineStepId,
   SubtitleStyle,
   ProjectSettings,
+  VoiceFromVideo,
   ProjectStatus,
   ProjectQueueEntry,
   Project,

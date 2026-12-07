@@ -60,6 +60,12 @@ export interface CreateProfileInput {
   locale?: string;
 }
 
+/** How engine work of {@link VoiceProfileService.create} runs. */
+export interface CreateOptions {
+  /** Inside a dub, under the dub's own engine owner (see onLane). */
+  inRun?: boolean;
+}
+
 export interface VoiceProfileServiceDeps {
   store: VoiceProfileStore;
   prep: ReferencePrep;
@@ -96,8 +102,14 @@ export class VoiceProfileService implements VoiceRefResolver {
     return this.deps.now?.() ?? new Date();
   }
 
-  private onLane<T>(owner: string, fn: () => Promise<T>): Promise<T> {
-    return this.deps.laneJob ? this.deps.laneJob(owner, fn) : fn();
+  /**
+   * Engine work under a lane owner of its own, or (`inRun`) under the caller's:
+   * a dub making its voice from the video (voiceFromVideo.ts) already owns the
+   * engines it uses, and an owner of its own would be refused (ENGINE_BUSY)
+   * by the lane the dub holds.
+   */
+  private onLane<T>(owner: string, fn: () => Promise<T>, opts: CreateOptions = {}): Promise<T> {
+    return this.deps.laneJob && !opts.inRun ? this.deps.laneJob(owner, fn) : fn();
   }
 
   private cloner(engine: VoiceEngineId) {
@@ -108,7 +120,7 @@ export class VoiceProfileService implements VoiceRefResolver {
     return provider;
   }
 
-  async create(input: CreateProfileInput, signal?: AbortSignal): Promise<VoiceProfile> {
+  async create(input: CreateProfileInput, signal?: AbortSignal, opts: CreateOptions = {}): Promise<VoiceProfile> {
     const name = (input.name ?? '').trim().slice(0, NAME_MAX);
     if (!name) throw new AppErrorException('VOICE_REFERENCE_REJECTED', 'Give the voice a name.');
     const engine = cloningEngine(input.engine);
@@ -167,8 +179,10 @@ export class VoiceProfileService implements VoiceRefResolver {
     try {
       const reference = this.deps.store.fileOf(id, PROFILE_FILES.reference);
       await this.deps.prep.cut(input.analysisId, window, reference, signal);
-      const enrollment = await this.onLane(`preview:${id}`, () =>
-        provider.enroll(reference, this.deps.store.fileOf(id, PROFILE_FILES.enrollment(engine)), { denoise: input.denoise !== false }, signal),
+      const enrollment = await this.onLane(
+        `preview:${id}`,
+        () => provider.enroll(reference, this.deps.store.fileOf(id, PROFILE_FILES.enrollment(engine)), { denoise: input.denoise !== false }, signal),
+        opts,
       );
       const createdAt = this.now().toISOString();
       const keep = input.keepRecording !== false;
@@ -208,7 +222,7 @@ export class VoiceProfileService implements VoiceRefResolver {
       await this.deps.store.save(profile);
       if (!keep) await fsp.rm(reference, { force: true });
       // A preview the user hears at once; a failure here never loses the voice.
-      await this.renderPreview(profile, undefined, signal).catch(() => undefined);
+      await this.renderPreview(profile, undefined, signal, opts).catch(() => undefined);
       await this.deps.prep.discard(input.analysisId).catch(() => undefined);
       return profile;
     } catch (err) {
@@ -218,21 +232,24 @@ export class VoiceProfileService implements VoiceRefResolver {
   }
 
   /** Speak `text` (default: the standard preview sentence) in the voice; writes preview.wav. */
-  async renderPreview(profile: VoiceProfile, text?: string, signal?: AbortSignal): Promise<string> {
+  async renderPreview(profile: VoiceProfile, text?: string, signal?: AbortSignal, opts: CreateOptions = {}): Promise<string> {
     const provider = this.deps.registry().getTts(VOICE_ENGINE_PROVIDER[profile.engine]);
     const scratch = await fsp.mkdtemp(path.join(os.tmpdir(), 'vd-voice-preview-'));
     try {
       const sentence = (text ?? '').trim().slice(0, 300) || PREVIEW_TEXT;
-      const result = await this.onLane(`preview:${profile.id}`, () =>
-        provider.synthesizeSegments(
-          {
-            language: 'vi-VN',
-            voiceId: profile.id,
-            segments: [{ id: 'seg_0001', text: sentence, startMs: 0, endMs: 10_000 }],
-            outputDir: scratch,
-          },
-          signal,
-        ),
+      const result = await this.onLane(
+        `preview:${profile.id}`,
+        () =>
+          provider.synthesizeSegments(
+            {
+              language: 'vi-VN',
+              voiceId: profile.id,
+              segments: [{ id: 'seg_0001', text: sentence, startMs: 0, endMs: 10_000 }],
+              outputDir: scratch,
+            },
+            signal,
+          ),
+        opts,
       );
       const clip = result.segments[0]?.audioPath;
       if (!clip || (result.fallbackSegments ?? 0) > 0) {
