@@ -79,4 +79,76 @@ describe('mapAssemblyAiSegments', () => {
     expect(result[0]).toMatchObject({ startMs: 0, endMs: 6_850 });
     expect(result.at(-1)).toMatchObject({ startMs: 14_000, endMs: 14_850 });
   });
+
+  /** Words of `text` timed back to back from `startMs`, `msPerWord` each (gap 40 ms). */
+  function timed(
+    text: string,
+    startMs = 0,
+    msPerWord = 300,
+  ): { text: string; start: number; end: number }[] {
+    return text
+      .split(' ')
+      .map((w, i) => ({
+        text: w,
+        start: startMs + i * msPerWord,
+        end: startMs + i * msPerWord + msPerWord - 40,
+      }));
+  }
+  function pieces(text: string, msPerWord?: number): string[] {
+    const words = timed(text, 0, msPerWord);
+    return mapAssemblyAiSegments({
+      utterances: [{ text, start: 0, end: words.at(-1)!.end, speaker: 'A', words }],
+    }).map((s) => s.sourceText);
+  }
+
+  it('cuts a long sentence at its clause, not at the 14th word (narrated short, 2026-12-07)', () => {
+    // The first version cut "…down the hill, an army is" | "marching straight for his fort."
+    expect(
+      pieces(
+        'He drilled 82 holes into the wood because down the hill, an army is marching straight for his fort.',
+      ),
+    ).toEqual([
+      'He drilled 82 holes into the wood because down the hill,',
+      'an army is marching straight for his fort.',
+    ]);
+    // …and "…goes something long" | "and thin wrapped in paper": "long and thin" stays together.
+    expect(
+      pieces(
+        'He bolts the wood onto a cart, and into every hole goes something long and thin wrapped in paper, each with a string.',
+      ),
+    ).toEqual([
+      'He bolts the wood onto a cart,',
+      'and into every hole goes something long and thin wrapped in paper,',
+      'each with a string.',
+    ]);
+  });
+
+  it('keeps a clause-less sentence whole up to the hard ceiling', () => {
+    // 18 words, no comma: over the 14-word soft limit, within the 22-word ceiling.
+    const text =
+      'so he throws his coat over the cart and lies on top of it like a human umbrella tonight.';
+    expect(pieces(text)).toEqual([text]);
+  });
+
+  it('never leaves a clause cut with fewer than three words on a side', () => {
+    const out = pieces(
+      'That night, it pours, so he throws his coat over the cart and lies on top of it like a human umbrella.',
+    );
+    expect(out[0]).toBe('That night, it pours,');
+    expect(out.every((p) => p.split(' ').length >= 3)).toBe(true);
+  });
+
+  it('cuts a run-on past the ceiling at its longest pause', () => {
+    const words = timed(Array.from({ length: 30 }, (_, i) => `w${i + 1}`).join(' '));
+    // A 500 ms breath after w12.
+    for (const w of words.slice(12)) {
+      w.start += 500;
+      w.end += 500;
+    }
+    const out = mapAssemblyAiSegments({
+      utterances: [{ text: '', start: 0, end: words.at(-1)!.end, words }],
+    });
+    expect(out[0]!.sourceText.split(' ')).toHaveLength(12);
+    expect(out.every((s) => (s.words?.length ?? 0) <= 22)).toBe(true);
+  });
 });

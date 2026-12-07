@@ -67,44 +67,128 @@ function toWords(words: AssemblyAiWord[] | undefined): TranscriptWord[] | undefi
   return mapped.length > 0 ? mapped : undefined;
 }
 
+/**
+ * The hard ceiling a piece may grow to when that keeps a sentence (or a clause)
+ * whole. The soft limits above are what a subtitle should be; these are the
+ * most it may be before readability loses to rhythm.
+ */
+const HARD_SEGMENT_WORDS = 22;
+const HARD_SEGMENT_DURATION_MS = 10_000;
+const HARD_SEGMENT_CHARS = 150;
+/** A clause cut must leave at least this many words on each side. */
+const MIN_PIECE_WORDS = 3;
+/** A pause this long ends a piece on its own, sentence end or not. */
+const LONG_PAUSE_MS = 700;
+
+const SENTENCE_END = /[.!?。！？…]["'”’)]*$/;
+const CLAUSE_END = /[,;:，；：、—–]["'”’)]*$/;
+
+function piecesText(words: readonly TranscriptWord[]): string {
+  return words.map((word) => word.word).join(' ');
+}
+
+function fitsLimits(
+  words: readonly TranscriptWord[],
+  maxWords: number,
+  maxMs: number,
+  maxChars: number,
+): boolean {
+  return (
+    words.length <= maxWords &&
+    words.at(-1)!.endMs - words[0]!.startMs <= maxMs &&
+    piecesText(words).length <= maxChars
+  );
+}
+
+/**
+ * Cut one sentence into subtitle-sized pieces AT ITS CLAUSES.
+ *
+ * WHY: the first version cut wherever a piece reached 14 words / 7 s / 100
+ * characters, so a narrated short (en→vi, 2026-12-07) came out as "…down the
+ * hill, an army is" | "marching straight for his fort." and "…goes something
+ * long" | "and thin wrapped in paper". Every later step treats a line as a
+ * unit: the translator translated "and thin wrapped in paper" on its own
+ * ("và mỏng bọc giấy"), and the voice dropped its pitch at a boundary that is
+ * not a pause in the original — the reading lost its rhythm. A cut at a comma
+ * is a place the narrator breathes anyway.
+ *
+ * So: a sentence within the soft limits stays whole; a longer one is cut at the
+ * clause boundary (comma, semicolon, colon, dash) nearest its middle, each
+ * side keeping at least {@link MIN_PIECE_WORDS} words, and each side is cut
+ * again the same way. With no clause boundary, a sentence within the HARD
+ * limits stays whole; past them it is cut at its longest pause (ties: nearest
+ * the middle) — never at an arbitrary word count.
+ */
+function splitSentence(words: readonly TranscriptWord[]): TranscriptWord[][] {
+  if (
+    words.length <= 1 ||
+    fitsLimits(words, MAX_SEGMENT_WORDS, MAX_SEGMENT_DURATION_MS, MAX_SEGMENT_CHARS)
+  ) {
+    return [[...words]];
+  }
+  const middle = words.length / 2;
+  // A cut "at i" ends the first piece with words[i - 1].
+  let clauseCut = -1;
+  for (let i = MIN_PIECE_WORDS; i <= words.length - MIN_PIECE_WORDS; i += 1) {
+    if (!CLAUSE_END.test(words[i - 1]!.word)) continue;
+    if (clauseCut < 0 || Math.abs(i - middle) < Math.abs(clauseCut - middle)) clauseCut = i;
+  }
+  if (
+    clauseCut < 0 &&
+    fitsLimits(words, HARD_SEGMENT_WORDS, HARD_SEGMENT_DURATION_MS, HARD_SEGMENT_CHARS)
+  ) {
+    return [[...words]];
+  }
+  let cut = clauseCut;
+  if (cut < 0) {
+    let bestGap = -1;
+    for (let i = 1; i < words.length; i += 1) {
+      const gap = words[i]!.startMs - words[i - 1]!.endMs;
+      if (gap > bestGap || (gap === bestGap && Math.abs(i - middle) < Math.abs(cut - middle))) {
+        bestGap = gap;
+        cut = i;
+      }
+    }
+  }
+  return [...splitSentence(words.slice(0, cut)), ...splitSentence(words.slice(cut))];
+}
+
 function splitUtterance(utterance: AssemblyAiUtterance): AssemblyAiUtterance[] {
   const words = toWords(utterance.words);
   if (!words || words.length === 0) return [utterance];
 
-  const pieces: AssemblyAiUtterance[] = [];
-  let current: TranscriptWord[] = [];
-  const flush = (): void => {
-    if (current.length === 0) return;
-    pieces.push({
-      text: current.map((word) => word.word).join(' '),
-      start: current[0]!.startMs,
-      end: current.at(-1)!.endMs,
-      ...(utterance.speaker ? { speaker: utterance.speaker } : {}),
-      ...(typeof utterance.confidence === 'number' ? { confidence: utterance.confidence } : {}),
-      words: current.map((word) => ({
-        text: word.word,
-        start: word.startMs,
-        end: word.endMs,
-        ...(typeof word.confidence === 'number' ? { confidence: word.confidence } : {}),
-      })),
-    });
-    current = [];
-  };
+  const toPiece = (piece: readonly TranscriptWord[]): AssemblyAiUtterance => ({
+    text: piecesText(piece),
+    start: piece[0]!.startMs,
+    end: piece.at(-1)!.endMs,
+    ...(utterance.speaker ? { speaker: utterance.speaker } : {}),
+    ...(typeof utterance.confidence === 'number' ? { confidence: utterance.confidence } : {}),
+    words: piece.map((word) => ({
+      text: word.word,
+      start: word.startMs,
+      end: word.endMs,
+      ...(typeof word.confidence === 'number' ? { confidence: word.confidence } : {}),
+    })),
+  });
 
+  // Sentences first (a sentence end, or a pause long enough to be one), then
+  // each sentence at its clauses (splitSentence).
+  const sentences: TranscriptWord[][] = [];
+  let current: TranscriptWord[] = [];
   for (const word of words) {
     const previous = current.at(-1);
+    if (previous !== undefined && word.startMs - previous.endMs >= LONG_PAUSE_MS) {
+      sentences.push(current);
+      current = [];
+    }
     current.push(word);
-    const text = current.map((item) => item.word).join(' ');
-    const sentenceEnd = /[.!?。！？…]["'”’)]*$/.test(word.word);
-    const longPause = previous !== undefined && word.startMs - previous.endMs >= 700;
-    const tooLong =
-      current.length >= MAX_SEGMENT_WORDS ||
-      word.endMs - current[0]!.startMs >= MAX_SEGMENT_DURATION_MS ||
-      text.length >= MAX_SEGMENT_CHARS;
-    if (sentenceEnd || longPause || tooLong) flush();
+    if (SENTENCE_END.test(word.word)) {
+      sentences.push(current);
+      current = [];
+    }
   }
-  flush();
-  return pieces;
+  if (current.length > 0) sentences.push(current);
+  return sentences.flatMap((sentence) => splitSentence(sentence)).map(toPiece);
 }
 
 /** Map AssemblyAI utterances to the shared transcript contract. */
