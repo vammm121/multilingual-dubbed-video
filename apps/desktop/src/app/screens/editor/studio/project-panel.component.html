@@ -812,6 +812,7 @@
     <vd-voice-clone-dialog
       mode="project"
       [projectId]="store.projectId()"
+      [targetLanguage]="store.settings()?.targetLanguage"
       (created)="onVoiceMade($event)"
       (closed)="voiceDialogOpen.set(false)"
     />
@@ -821,6 +822,7 @@
     <vd-voice-clone-dialog
       mode="project"
       [projectId]="store.projectId()"
+      [targetLanguage]="store.settings()?.targetLanguage"
       [speakerId]="spk"
       (created)="onSpeakerCloneMade(spk, $event)"
       (closed)="speakerCloneId.set(null)"

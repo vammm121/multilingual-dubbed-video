@@ -202,8 +202,9 @@
         </fieldset>
 
         <!-- The voice of the person in the video is always explained here. The
-             checkbox is enabled only when VieNeu-TTS 3.8 is offered, installed
-             and supports the selected target language; Kokoro never clones. -->
+             checkbox is enabled only when a cloning engine that speaks the dub language
+             is offered and installed: VieNeu-TTS 3.8 (Vietnamese) or KittenTTS 2
+             (English, Japanese, Korean...); Kokoro never clones. -->
         <fieldset class="voice-from-video">
           <label class="check-row">
             <input
@@ -215,14 +216,14 @@
             />
             <span>{{ 'wizard.voice-from-video.label' | translate }}</span>
           </label>
-          <p class="hint muted">{{ 'wizard.voice-from-video.hint' | translate }}</p>
+          <p class="hint muted">{{ 'wizard.voice-from-video.hint' | translate: { engine: cloneEngineLabel() } }}</p>
           @switch (voiceFromVideoAvailability()) {
             @case ('hidden') {
               <p class="hint">{{ 'wizard.voice-from-video.unavailable' | translate }}</p>
             }
               @case ('install') {
                 <p class="hint">
-                  {{ 'wizard.voice-from-video.install' | translate }}
+                  {{ 'wizard.voice-from-video.install' | translate: { engine: cloneEngineLabel() } }}
                   <a [routerLink]="busy() ? null : '/voices'" [queryParams]="voicesLink()" [attr.aria-disabled]="busy() || null">{{
                     'wizard.voice-from-video.install-link' | translate
                   }}</a>

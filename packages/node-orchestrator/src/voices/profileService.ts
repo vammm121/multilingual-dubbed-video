@@ -19,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   AppErrorException,
+  normalizeLanguageCode,
   VOICE_ENGINE_PROVIDER,
   voiceEngineOfProvider,
   type VoiceEngineId,
@@ -33,10 +34,7 @@ import { clampWindow, type ReferencePrep } from './referencePrep.js';
 import type { TimeRange } from './referenceAnalysis.js';
 import { voiceEngineInfo } from './voiceCatalog.js';
 
-/**
- * What a new voice speaks first, so the user hears it at once. Vietnamese
- * whatever the UI language: the cloning engine (VieNeu) speaks Vietnamese.
- */
+/** Default preview sentence for Vietnamese voices. */
 export const PREVIEW_TEXT =
   'Xin chào, đây là giọng đọc được tạo từ bản ghi âm của bạn. Bạn có thể dùng giọng này để lồng tiếng cho video.';
 
@@ -221,8 +219,8 @@ export class VoiceProfileService implements VoiceRefResolver {
       };
       await this.deps.store.save(profile);
       if (!keep) await fsp.rm(reference, { force: true });
-      // A preview the user hears at once; a failure here never loses the voice.
-      await this.renderPreview(profile, undefined, signal, opts).catch(() => undefined);
+      // KittenTTS may download and run a separate transcription model for the first preview.
+      if (engine !== 'kittentts') await this.renderPreview(profile, undefined, signal, opts).catch(() => undefined);
       await this.deps.prep.discard(input.analysisId).catch(() => undefined);
       return profile;
     } catch (err) {
@@ -232,17 +230,29 @@ export class VoiceProfileService implements VoiceRefResolver {
   }
 
   /** Speak `text` (default: the standard preview sentence) in the voice; writes preview.wav. */
-  async renderPreview(profile: VoiceProfile, text?: string, signal?: AbortSignal, opts: CreateOptions = {}): Promise<string> {
+  async renderPreview(
+    profile: VoiceProfile,
+    text?: string,
+    signal?: AbortSignal,
+    opts: CreateOptions = {},
+    requestedLanguage?: string,
+  ): Promise<string> {
+    const requested = typeof requestedLanguage === 'string' ? normalizeLanguageCode(requestedLanguage) : '';
+    if (requested && !voiceEngineInfo(profile.engine)?.languages.includes(requested.split('-')[0]!)) {
+      throw new AppErrorException('VOICE_REFERENCE_REJECTED', `The voice engine "${profile.engine}" does not support preview language "${requested}".`);
+    }
+    const language = requested || (profile.engine === 'kittentts' ? 'en' : 'vi-VN');
     const provider = this.deps.registry().getTts(VOICE_ENGINE_PROVIDER[profile.engine]);
     const scratch = await fsp.mkdtemp(path.join(os.tmpdir(), 'vd-voice-preview-'));
     try {
-      const sentence = (text ?? '').trim().slice(0, 300) || PREVIEW_TEXT;
+      const sentence = (text ?? '').trim().slice(0, 300) ||
+        (profile.engine === 'kittentts' ? 'Hello, this is a voice you can use to dub your videos.' : PREVIEW_TEXT);
       const result = await this.onLane(
         `preview:${profile.id}`,
         () =>
           provider.synthesizeSegments(
             {
-              language: 'vi-VN',
+              language,
               voiceId: profile.id,
               segments: [{ id: 'seg_0001', text: sentence, startMs: 0, endMs: 10_000 }],
               outputDir: scratch,
@@ -256,7 +266,7 @@ export class VoiceProfileService implements VoiceRefResolver {
         throw new AppErrorException('ENGINE_UNAVAILABLE', 'The voice engine could not speak the preview.');
       }
       const out = this.deps.store.fileOf(profile.id, PROFILE_FILES.preview);
-      const tmp = `${out}.${process.pid}.partial.wav`;
+      const tmp = `${out}.${path.basename(scratch)}.partial.wav`;
       await fsp.copyFile(clip, tmp);
       await renameReplacing(tmp, out);
       return out;

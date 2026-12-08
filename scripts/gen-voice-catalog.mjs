@@ -39,6 +39,7 @@ const SOURCES = {
   kokoro: { repo: 'onnx-community/Kokoro-82M-v1.0-ONNX', revision: '1939ad2a8e416c0acfeecc08a694d14ef25f2231' },
   kokoroCard: { repo: 'hexgrad/Kokoro-82M', revision: 'f3ff3571791e39611d31c381e3a41a3af07b4987' },
   supertonic: { repo: 'supertone-oss-archive/supertonic-3', revision: 'aafc6e32416a594460b32413efc49d7fe4ce6d46' },
+  kittentts: { repo: 'KittenML/kitten-tts-2', revision: 'c93cb7c271baa51d9ae8204d5277988906f235a2' },
 };
 
 const UA = { 'User-Agent': 'videodubber-voice-catalog/1 (+https://github.com/codertapsu/multilingual-dubbed-video-release)' };
@@ -466,6 +467,88 @@ async function genSupertonic() {
   return { engine: 'supertonic', sources: [SOURCES.supertonic], voices, languages };
 }
 
+/** KittenTTS 2 built-in preset voices (KittenML/kitten-tts-2, 115 voices across 16 languages). */
+async function genKittenTts() {
+  const { repo, revision } = SOURCES.kittentts;
+  console.log(`kittentts: ${repo}@${revision.slice(0, 8)} …`);
+  const [tree, voicesJson] = await Promise.all([
+    hfTree(repo, revision),
+    fetchJson(hfResolve(repo, revision, 'voices/voices.json')),
+  ]);
+
+  const LANG_CODES = new Set(['ar', 'de', 'es', 'fr', 'hi', 'id', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'tr', 'zh']);
+  const inferLanguage = (voiceId) => {
+    const suffix = /_([a-z]{2})$/.exec(voiceId)?.[1];
+    if (suffix && LANG_CODES.has(suffix)) return suffix;
+    const prefix = /^([a-z]{2})_/.exec(voiceId)?.[1];
+    if (prefix && LANG_CODES.has(prefix)) return prefix;
+    return 'en';
+  };
+  const inferGender = (sdkName, voiceId) => {
+    const lower = `${sdkName}_${voiceId}`.toLowerCase();
+    if (/(^|_)(female|abuela|grandma|grandmother|grandmere|mother|nonna|babushka|babcia|dadi|heroine)(_|$)/.test(lower)) {
+      return 'female';
+    }
+    if (/(^|_)(male|grandpa|grandfather|tenor|salaryman|waiter|fisherman)(_|$)/.test(lower)) {
+      return 'male';
+    }
+    return undefined;
+  };
+  const humanize = (sdkName) => sdkName.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  const RECOMMENDED = new Set([
+    'Bruno',
+    'Bella',
+    'Arabic',
+    'Chinese',
+    'DutchWeatherPresenter',
+    'French',
+    'German',
+    'Hindi',
+    'IndonesianNewsAnchor',
+    'Italian',
+    'JapaneseTrainConductor',
+    'KoreanNewsAnchor',
+    'PolishNewsAnchor',
+    'Portuguese',
+    'Russian',
+    'Spanish',
+    'TurkishNewsAnchor',
+  ]);
+
+  const entries = Object.entries(voicesJson).sort(([a], [b]) => a.localeCompare(b));
+  const voices = await mapLimit(entries, 8, async ([sdkName, meta]) => {
+    const lang = inferLanguage(meta.voice_id ?? '');
+    const gender = inferGender(sdkName, meta.voice_id ?? '');
+    const refFile = meta.reference ? `voices/${meta.reference}` : null;
+    let preview;
+    if (refFile && tree.has(refFile)) {
+      const pinned = await pinnedFile(repo, revision, tree, refFile, meta.reference);
+      preview = { url: pinned.url, sha256: pinned.sha256, bytes: pinned.bytes };
+    }
+    return {
+      id: `kittentts-${sdkName}`,
+      engine: 'kittentts',
+      name: humanize(sdkName),
+      languages: [lang],
+      ...(gender ? { gender } : {}),
+      sampleRate: 24000,
+      license: {
+        category: 'permissive',
+        label: 'Apache-2.0',
+        sourceUrl: `https://huggingface.co/${repo}`,
+        attribution: 'KittenTTS 2 by KittenML',
+      },
+      files: [],
+      sizeMb: 0,
+      ...(RECOMMENDED.has(sdkName) ? { recommended: true } : {}),
+      ...(preview ? { preview } : {}),
+    };
+  });
+
+  const languages = [...new Set(voices.flatMap((v) => v.languages))].sort();
+  return { engine: 'kittentts', sources: [SOURCES.kittentts], languages, voices };
+}
+
 /** OpenAI's built-in voices (cloud, opt-in with a key); multilingual. */
 function genOpenai() {
   const names = ['alloy', 'ash', 'ballad', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', 'verse'];
@@ -494,6 +577,7 @@ const GENERATORS = {
   zerotts: genZerotts,
   kokoro: genKokoro,
   supertonic: genSupertonic,
+  kittentts: genKittenTts,
   openai: genOpenai,
 };
 

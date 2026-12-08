@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppErrorException } from '@videodubber/shared';
 import type { ClaudeSend } from '../providers/cloud/claudeMessages.js';
-import { CredentialsStore } from './credentialsStore.js';
+import { CredentialsStore, normalizeCustomBaseUrl } from './credentialsStore.js';
 import { probeMotherClaude, testCloudCredential } from './testConnection.js';
 
 /**
@@ -117,5 +117,75 @@ describe('probeMotherClaude', () => {
       throw new TypeError('fetch failed');
     });
     expect(status).toEqual({ url: 'http://127.0.0.1:5612', reachable: false });
+  });
+});
+
+describe('custom endpoint credentials & testCloudCredential', () => {
+  let dir: string;
+  let store: CredentialsStore;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'vd-custom-creds-'));
+    store = new CredentialsStore(dir);
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('normalizes custom base URLs and rejects invalid ones', () => {
+    expect(normalizeCustomBaseUrl('https://openrouter.ai/api/v1/')).toBe('https://openrouter.ai/api/v1');
+    expect(normalizeCustomBaseUrl('http://127.0.0.1:1234/v1/chat/completions')).toBe('http://127.0.0.1:1234/v1');
+    expect(() => normalizeCustomBaseUrl('not-a-url')).toThrow();
+    expect(() => normalizeCustomBaseUrl('ftp://example.com/v1')).toThrow();
+  });
+
+  it('marks custom configured with baseUrl + model even without an API key, and deduplicates models', async () => {
+    await store.save({
+      service: 'custom',
+      baseUrl: 'http://127.0.0.1:1234/v1/chat/completions',
+      model: 'deepseek-chat',
+      models: ['deepseek-chat', 'qwen3-32b', 'deepseek-chat', '  '],
+    });
+    const info = (await store.describe()).find((s) => s.service === 'custom');
+    expect(info).toMatchObject({
+      service: 'custom',
+      configured: true,
+      baseUrl: 'http://127.0.0.1:1234/v1',
+      model: 'deepseek-chat',
+      models: ['deepseek-chat', 'qwen3-32b'],
+    });
+  });
+
+  it('lists discovered models from GET /models on Test connection', async () => {
+    await store.save({ service: 'custom', baseUrl: 'https://openrouter.ai/api/v1', apiKey: 'or-key' });
+    const seen: { url: string; auth: string | null }[] = [];
+    const result = await testCloudCredential(store, 'custom', {
+      fetchImpl: async (url, init) => {
+        seen.push({ url: String(url), auth: new Headers(init?.headers).get('authorization') });
+        return new Response(JSON.stringify({ data: [{ id: 'z-model' }, { id: 'a-model' }] }), { status: 200 });
+      },
+    });
+    expect(result).toEqual({
+      service: 'custom',
+      ok: true,
+      detail: 'Custom endpoint reachable (2 models listed).',
+      models: ['a-model', 'z-model'],
+    });
+    expect(seen).toEqual([{ url: 'https://openrouter.ai/api/v1/models', auth: 'Bearer or-key' }]);
+  });
+
+  it('falls back to a tiny /chat/completions ping when /models returns 404', async () => {
+    await store.save({ service: 'custom', baseUrl: 'http://127.0.0.1:8080/v1', model: 'my-model' });
+    const urls: string[] = [];
+    const result = await testCloudCredential(store, 'custom', {
+      fetchImpl: async (url) => {
+        urls.push(String(url));
+        if (String(url).endsWith('/models')) return new Response('not found', { status: 404 });
+        return new Response('{"choices":[{"message":{"content":"ok"}}]}', { status: 200 });
+      },
+    });
+    expect(result).toMatchObject({ service: 'custom', ok: true, model: 'my-model' });
+    expect(urls).toEqual(['http://127.0.0.1:8080/v1/models', 'http://127.0.0.1:8080/v1/chat/completions']);
   });
 });

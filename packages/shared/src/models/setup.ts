@@ -160,10 +160,10 @@ export type SetupEvent =
  * Cloud AI services VideoDubber can call directly (per-phase, opt-in).
  * Each maps to one stored API key; providers reference the service they need.
  */
-export type CloudServiceId = 'openai' | 'anthropic' | 'gemini' | 'assemblyai';
+export type CloudServiceId = 'openai' | 'anthropic' | 'gemini' | 'assemblyai' | 'custom';
 
 /** All cloud service ids (for iteration in UIs and stores). */
-export const ALL_CLOUD_SERVICES: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini', 'assemblyai'];
+export const ALL_CLOUD_SERVICES: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini', 'assemblyai', 'custom'];
 
 /**
  * How VideoDubber reaches Claude: with an Anthropic API key, or with the
@@ -189,6 +189,8 @@ export interface CloudCredentialInfo {
   baseUrl?: string;
   /** Optional model override used by this service's providers. */
   model?: string;
+  /** Optional saved list of custom model IDs (used by the custom OpenAI-compatible endpoint). */
+  models?: string[];
   /** Claude only: set when Claude is reached through Mother Claude instead of the API key. */
   via?: 'mother-claude';
   /** Claude only: Mother Claude's HTTP API settings (shown whichever way Claude is reached). */
@@ -205,6 +207,8 @@ export interface SaveCredentialRequest {
   baseUrl?: string | null;
   /** Optional model override; null clears it. */
   model?: string | null;
+  /** Optional saved list of custom model IDs; null clears the list. */
+  models?: string[] | null;
   /** Claude only: switch how Claude is reached. The API key is kept either way. */
   via?: ClaudeConnection;
   /** Claude only: Mother Claude's base URL; null restores the default. */
@@ -221,6 +225,8 @@ export interface CredentialTestResult {
   detail: string;
   /** Claude through Mother Claude: the model that answered the test message (the UI words the success itself). */
   model?: string;
+  /** Custom endpoint: model IDs returned by GET /models, when available. */
+  models?: string[];
 }
 
 // ---------------------------------------------------------------------------

@@ -21,8 +21,8 @@ import { SettingsStore } from '../settings.store';
 /** Mirrors DEFAULT_CLAUDE_MODEL in the orchestrator (providers/cloud/claudeMessages.ts). */
 const DEFAULT_CLAUDE_MODEL = 'claude-opus-5-5';
 
-/** What a Save or Remove button saves: a service's API key, or Mother Claude's address or key. */
-type KeyTarget = CloudServiceId | 'mc-url' | 'mc-key';
+/** What a Save or Remove button saves: a service's API key, Mother Claude's address/key, or Custom endpoint settings. */
+type KeyTarget = CloudServiceId | 'mc-url' | 'mc-key' | 'custom-url' | 'custom-key' | 'custom-model';
 
 /** Display metadata per cloud service. */
 const SERVICE_META: Record<CloudServiceId, { label: string; keyHint: string; usedFor: string }> = {
@@ -31,6 +31,7 @@ const SERVICE_META: Record<CloudServiceId, { label: string; keyHint: string; use
   anthropic: { label: 'Anthropic (Claude)', keyHint: 'svc.anthropic-hint', usedFor: 'settings.cloud.anthropic-uses' },
   gemini: { label: 'Google Gemini', keyHint: 'svc.gemini-hint', usedFor: 'settings.cloud.gemini-uses' },
   assemblyai: { label: 'AssemblyAI', keyHint: 'svc.assemblyai-hint', usedFor: 'settings.cloud.assemblyai-uses' },
+  custom: { label: 'Custom Endpoint (OpenAI-compatible)', keyHint: 'svc.custom-hint', usedFor: 'settings.cloud.custom-uses' },
 };
 
 /**
@@ -56,7 +57,7 @@ export class CloudSectionComponent {
   private readonly confirmSvc = inject(ConfirmService);
 
   protected readonly serviceMeta = SERVICE_META;
-  protected readonly services: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini', 'assemblyai'];
+  protected readonly services: readonly CloudServiceId[] = ['openai', 'anthropic', 'gemini', 'assemblyai', 'custom'];
 
   // Per-service key editing state.
   protected readonly keyInputs = signal<Partial<Record<CloudServiceId, string>>>({});
@@ -84,6 +85,12 @@ export class CloudSectionComponent {
   protected readonly motherClaudeUrlInput = signal<string | null>(null);
   protected readonly motherClaudeKeyInput = signal('');
   protected readonly defaultMotherClaudeUrl = MOTHER_CLAUDE_DEFAULT_URL;
+
+  // Custom OpenAI-compatible endpoint editing state.
+  protected readonly customUrlInput = signal<string | null>(null);
+  protected readonly customKeyInput = signal('');
+  protected readonly customNewModelInput = signal('');
+  protected readonly discoveredCustomModels = signal<string[]>([]);
 
   /**
    * Mother Claude's address and key are rarely touched (only after changing
@@ -225,6 +232,9 @@ export class CloudSectionComponent {
     try {
       const result = await this.ipc.testCredential(service);
       this.testResults.update((m) => ({ ...m, [service]: result }));
+      if (service === 'custom' && result.ok && Array.isArray(result.models) && result.models.length > 0) {
+        this.discoveredCustomModels.set(result.models);
+      }
     } catch (err) {
       this.testResults.update((m) => ({
         ...m,
@@ -337,5 +347,105 @@ export class CloudSectionComponent {
 
   protected downloadMotherClaude(): void {
     void this.ipc.openExternal(MOTHER_CLAUDE_DOWNLOAD_URL);
+  }
+
+  // ----------------------- Custom OpenAI-compatible endpoint -----------------------
+
+  protected customBaseUrl(): string {
+    return this.credentialFor('custom')?.baseUrl ?? '';
+  }
+
+  protected customModel(): string {
+    return this.credentialFor('custom')?.model ?? '';
+  }
+
+  protected customSavedModels(): string[] {
+    const cred = this.credentialFor('custom');
+    const list = [...(cred?.models ?? [])];
+    if (cred?.model && !list.includes(cred.model)) list.unshift(cred.model);
+    return list;
+  }
+
+  /** Models discovered via Test connection that are not yet in the saved list. */
+  protected customUnaddedDiscoveredModels(): string[] {
+    const saved = new Set(this.customSavedModels());
+    return this.discoveredCustomModels().filter((m) => !saved.has(m));
+  }
+
+  private async saveCustom(
+    patch: Omit<SaveCredentialRequest, 'service'>,
+    button?: { target: KeyTarget; action: 'save' | 'remove' },
+  ): Promise<boolean> {
+    if (this.credBusy()) return false;
+    this.credBusy.set('custom');
+    if (button) this.working.set(button);
+    this.store.error.set(null);
+    try {
+      const res = await this.ipc.saveCredential({ service: 'custom', ...patch });
+      this.store.credentials.set(res.services);
+      this.testResults.update((m) => ({ ...m, custom: undefined }));
+      await this.store.refreshProviders();
+      void this.store.loadEffective();
+      return true;
+    } catch (err) {
+      this.store.error.set(toAppError(err));
+      return false;
+    } finally {
+      this.credBusy.set(null);
+      this.working.set(null);
+    }
+  }
+
+  protected async saveCustomBaseUrl(): Promise<void> {
+    const typed = this.customUrlInput();
+    if (typed === null) return;
+    const trimmed = typed.trim();
+    if (!(await this.saveCustom({ baseUrl: trimmed || null }, { target: 'custom-url', action: 'save' }))) return;
+    this.customUrlInput.set(null);
+    this.discoveredCustomModels.set([]);
+  }
+
+  protected async clearCustomBaseUrl(): Promise<void> {
+    if (!(await this.saveCustom({ baseUrl: null }, { target: 'custom-url', action: 'remove' }))) return;
+    this.customUrlInput.set(null);
+    this.discoveredCustomModels.set([]);
+  }
+
+  protected async saveCustomKey(): Promise<void> {
+    const key = this.customKeyInput().trim();
+    if (!key) return;
+    if (!(await this.saveCustom({ apiKey: key }, { target: 'custom-key', action: 'save' }))) return;
+    this.customKeyInput.set('');
+  }
+
+  protected async clearCustomKey(): Promise<void> {
+    await this.saveCustom({ apiKey: null }, { target: 'custom-key', action: 'remove' });
+  }
+
+  protected async selectCustomModel(model: string): Promise<void> {
+    const trimmed = model.trim();
+    if (!trimmed || trimmed === this.customModel()) return;
+    await this.saveCustom({ model: trimmed });
+  }
+
+  protected async addCustomModel(modelId?: string): Promise<void> {
+    const candidate = (modelId ?? this.customNewModelInput()).trim();
+    if (!candidate) return;
+    const existing = this.customSavedModels();
+    const nextModels = existing.includes(candidate) ? existing : [...existing, candidate];
+    if (!(await this.saveCustom({ model: candidate, models: nextModels }, { target: 'custom-model', action: 'save' }))) return;
+    if (modelId === undefined) this.customNewModelInput.set('');
+  }
+
+  protected async removeCustomModel(modelId: string): Promise<void> {
+    const nextModels = this.customSavedModels().filter((m) => m !== modelId);
+    const nextActive = this.customModel() === modelId ? (nextModels[0] ?? null) : undefined;
+    await this.saveCustom(
+      {
+        models: nextModels.length > 0 ? nextModels : null,
+        ...(nextActive !== undefined ? { model: nextActive } : {}),
+      },
+      { target: 'custom-model', action: 'remove' },
+    );
   }
 }

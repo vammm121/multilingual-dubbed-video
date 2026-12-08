@@ -29,6 +29,8 @@ export interface StoredCredential {
   apiKey?: string;
   baseUrl?: string;
   model?: string;
+  /** Saved custom model IDs for this service (custom OpenAI-compatible endpoint). */
+  models?: string[];
   /**
    * Claude: reached through Mother Claude's HTTP API instead of the API key.
    * The key is kept, never overwritten: switching back uses it again.
@@ -48,6 +50,7 @@ export interface EffectiveCredential {
   apiKey: string | undefined;
   baseUrl: string | undefined;
   model: string | undefined;
+  models?: string[];
   fromEnv: boolean;
   /** Claude through Mother Claude: apiKey and baseUrl are Mother Claude's then. */
   via?: 'mother-claude';
@@ -84,6 +87,46 @@ export function normalizeMotherClaudeUrl(raw: string): string {
   return trimmed.replace(/\/+$/, '').replace(/\/v1$/, '');
 }
 
+/**
+ * Normalize a custom OpenAI-compatible endpoint Base URL:
+ * requires http(s), strips trailing slashes and an accidental `/chat/completions`
+ * suffix if the user pasted the full completions URL.
+ */
+export function normalizeCustomBaseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new AppErrorException(
+      'UNKNOWN',
+      `"${trimmed}" is not a valid URL. Enter an http:// or https:// base URL (for example https://openrouter.ai/api/v1).`,
+    );
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new AppErrorException(
+      'UNKNOWN',
+      'Custom endpoint URL must start with http:// or https://.',
+    );
+  }
+  return trimmed.replace(/\/+$/, '').replace(/\/chat\/completions$/i, '').replace(/\/+$/, '');
+}
+
+/** Trim, drop empties, and deduplicate a list of model IDs while preserving order. */
+function normalizeModelList(models: readonly string[] | undefined): string[] {
+  if (!Array.isArray(models)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of models) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim();
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    out.push(trimmed);
+  }
+  return out;
+}
+
 /** Where Mother Claude is and what key to send it, from the stored Claude entry. */
 function motherClaudeTargetOf(stored: StoredCredential): { url: string; apiKey: string } {
   return {
@@ -98,6 +141,7 @@ const ENV_KEYS: Record<CloudServiceId, string[]> = {
   anthropic: ['ANTHROPIC_API_KEY'],
   gemini: ['GEMINI_API_KEY', 'GOOGLE_API_KEY'],
   assemblyai: ['ASSEMBLYAI_API_KEY'],
+  custom: ['CUSTOM_LLM_API_KEY'],
 };
 
 /** Mask an API key for display: keep a short prefix + the last 4 chars. */
@@ -158,10 +202,12 @@ export class CredentialsStore {
     }
     const fromStore = stored.apiKey?.trim();
     const fromEnv = fromStore ? undefined : envKey(service);
+    const models = normalizeModelList(stored.models);
     return {
       apiKey: fromStore || fromEnv,
       baseUrl: stored.baseUrl?.trim() || undefined,
       model: stored.model?.trim() || undefined,
+      ...(models.length > 0 ? { models } : {}),
       fromEnv: Boolean(!fromStore && fromEnv),
     };
   }
@@ -179,13 +225,32 @@ export class CredentialsStore {
     }
     if (request.baseUrl !== undefined) {
       const trimmed = request.baseUrl?.trim();
-      if (trimmed) next.baseUrl = trimmed;
-      else delete next.baseUrl;
+      if (trimmed) {
+        next.baseUrl = request.service === 'custom' ? normalizeCustomBaseUrl(trimmed) : trimmed;
+      } else {
+        delete next.baseUrl;
+      }
+    }
+    if (request.models !== undefined) {
+      if (request.models === null) {
+        delete next.models;
+      } else {
+        const cleaned = normalizeModelList(request.models);
+        if (cleaned.length > 0) next.models = cleaned;
+        else delete next.models;
+      }
     }
     if (request.model !== undefined) {
       const trimmed = request.model?.trim();
-      if (trimmed) next.model = trimmed;
-      else delete next.model;
+      if (trimmed) {
+        next.model = trimmed;
+        if (request.service === 'custom') {
+          const list = normalizeModelList(next.models);
+          if (!list.includes(trimmed)) next.models = [...list, trimmed];
+        }
+      } else {
+        delete next.model;
+      }
     }
     // Claude through Mother Claude. Switching never touches the API key.
     if (request.service === 'anthropic') {
@@ -233,13 +298,21 @@ export class CredentialsStore {
       const fromEnv = storedKey ? undefined : envKey(service);
       const apiKey = storedKey || fromEnv;
       const viaMotherClaude = service === 'anthropic' && stored.via === 'mother-claude';
+      const baseUrl = stored.baseUrl?.trim();
+      const model = stored.model?.trim();
+      const models = normalizeModelList(stored.models);
+      const configured =
+        service === 'custom'
+          ? Boolean(baseUrl && model)
+          : viaMotherClaude || Boolean(apiKey);
       result.push({
         service,
-        configured: viaMotherClaude || Boolean(apiKey),
+        configured,
         ...(apiKey ? { maskedKey: maskKey(apiKey) } : {}),
         ...(fromEnv ? { fromEnv: true } : {}),
-        ...(stored.baseUrl?.trim() ? { baseUrl: stored.baseUrl.trim() } : {}),
-        ...(stored.model?.trim() ? { model: stored.model.trim() } : {}),
+        ...(baseUrl ? { baseUrl } : {}),
+        ...(model ? { model } : {}),
+        ...(models.length > 0 ? { models } : {}),
         ...(viaMotherClaude ? { via: 'mother-claude' as const } : {}),
         ...(service === 'anthropic'
           ? { motherClaude: { url: motherClaudeTargetOf(stored).url, keySet: Boolean(stored.motherClaudeKey?.trim()) } }

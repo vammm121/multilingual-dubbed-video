@@ -213,6 +213,7 @@ export function createDefaultRegistry(
   registry.registerTranslation(new LlmTranslationProvider('openai', credentials, timeout));
   registry.registerTranslation(new LlmTranslationProvider('anthropic', credentials, timeout));
   registry.registerTranslation(new LlmTranslationProvider('gemini', credentials, timeout));
+  registry.registerTranslation(new LlmTranslationProvider('custom', credentials, timeout));
   registry.registerTts(new OpenAiTtsProvider(credentials, timeout));
 
   // Ollama: a user-run local LLM daemon — no engine pack, no key. Available

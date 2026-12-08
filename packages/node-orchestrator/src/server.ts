@@ -83,7 +83,7 @@ import {
 } from './providers/download/downloadGate.js';
 import { recommendCapacity } from './system/capacity.js';
 import { loadConfig, type OrchestratorConfig } from './config.js';
-import { CredentialsStore, normalizeMotherClaudeUrl } from './credentials/credentialsStore.js';
+import { CredentialsStore, normalizeCustomBaseUrl, normalizeMotherClaudeUrl } from './credentials/credentialsStore.js';
 import { probeMotherClaude, testCloudCredential } from './credentials/testConnection.js';
 import { buildSystemResponse, getSystemProfile } from './system/systemProfile.js';
 import { EngineEventBus } from './engines/engineBus.js';
@@ -2047,7 +2047,7 @@ export async function createServer(options: CreateServerOptions = {}): Promise<F
    * "openai", "gemini", which no provider is called, so no cloud AI could ever
    * be chosen; seen live, 2026-11-19). Claude first.
    */
-  const SERIES_AI_IDS = ['anthropic-translate', 'openai-translate', 'gemini-translate', 'llama-cpp-chat'] as const;
+  const SERIES_AI_IDS = ['anthropic-translate', 'openai-translate', 'gemini-translate', 'custom-translate', 'llama-cpp-chat'] as const;
   /**
    * What the choice is called: the AI, not the translation engine built on it
    * ("Anthropic (Claude) translation (cloud)" under "AI that chooses the
@@ -2057,6 +2057,7 @@ export async function createServer(options: CreateServerOptions = {}): Promise<F
     'anthropic-translate': 'Claude',
     'openai-translate': 'OpenAI',
     'gemini-translate': 'Gemini',
+    'custom-translate': 'Custom endpoint',
     'llama-cpp-chat': 'Gemma',
   };
   /**
@@ -3256,10 +3257,17 @@ export async function createServer(options: CreateServerOptions = {}): Promise<F
           .status(400)
           .send({ error: { code: 'UNKNOWN', message: `Unknown cloud service "${body?.service}".` } });
       }
-      // A mistyped Mother Claude address is the user's input, not a server fault.
+      // A mistyped Mother Claude or Custom endpoint address is the user's input, not a server fault.
       if (typeof body.motherClaudeUrl === 'string' && body.motherClaudeUrl.trim()) {
         try {
           normalizeMotherClaudeUrl(body.motherClaudeUrl);
+        } catch (err) {
+          return reply.status(400).send({ error: toHttpError(err).error });
+        }
+      }
+      if (body.service === 'custom' && typeof body.baseUrl === 'string' && body.baseUrl.trim()) {
+        try {
+          normalizeCustomBaseUrl(body.baseUrl);
         } catch (err) {
           return reply.status(400).send({ error: toHttpError(err).error });
         }

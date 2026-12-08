@@ -14,6 +14,17 @@
 
   <vd-error-banner [error]="error()" (dismiss)="error.set(null)" />
 
+  @if (mode() !== 'import' && (step() === 'engine' || step() === 'rights') && engines().length) {
+    <label class="field">
+      <span>{{ 'voice-clone.engine-label' | translate }}</span>
+      <select [ngModel]="engineId()" (ngModelChange)="selectEngine($event)" [disabled]="!!busy()">
+        @for (option of engines(); track option.id) {
+          <option [value]="option.id">{{ option.packs[0]?.displayName || option.id }}</option>
+        }
+      </select>
+    </label>
+  }
+
   <!-- ===================== The engine ===================== -->
   @if (step() === 'engine') {
     <p>{{ 'voice-clone.engine-needed' | translate }}</p>
@@ -141,7 +152,7 @@
     </div>
 
     @if (tab() === 'record') {
-      <p class="hint">{{ 'voice-clone.record-help' | translate }}</p>
+      <p class="hint">{{ (engineId() === 'kittentts' ? 'voice-clone.kitten-record-help' : 'voice-clone.record-help') | translate }}</p>
       @if (mics().length > 1) {
         <label class="field">
           <span>{{ 'voice-clone.microphone' | translate }}</span>
@@ -225,7 +236,7 @@
       </label>
       <label class="field">
         <span>{{ 'voice-clone.window-length' | translate: { s: seconds(windowLength()) } }}</span>
-        <input type="range" [min]="minLength" [max]="maxLength()" step="100" [ngModel]="windowLength()" (ngModelChange)="setLength($event)" />
+        <input type="range" [min]="minLength()" [max]="maxLength()" step="100" [ngModel]="windowLength()" (ngModelChange)="setLength($event)" />
       </label>
       <button type="button" class="btn btn-sm" (click)="toggleWindowPlayback()">
         {{ (playingWindow() ? 'voice-clone.stop' : 'voice-clone.play-window') | translate }}
@@ -239,7 +250,7 @@
         </li>
         @for (w of c.warnings; track w) {
           <li [class.bad]="w === 'too-short'" [class.warn]="w !== 'too-short'">
-            <strong>{{ 'voice-check.' + w | translate }}</strong>
+            <strong>{{ (w === 'too-short' && engineId() === 'kittentts' ? 'voice-clone.kitten-too-short' : 'voice-check.' + w) | translate }}</strong>
             <span class="muted"> {{ 'voice-check.fix.' + w | translate }}</span>
           </li>
         }
@@ -248,11 +259,13 @@
         }
       </ul>
     }
-    <label class="choice">
-      <input type="checkbox" [checked]="denoise()" (change)="denoise.set(!denoise())" />
-      {{ 'voice-clone.denoise' | translate }}
-    </label>
-    <p class="hint">{{ 'voice-clone.denoise-help' | translate }}</p>
+    @if (engineId() !== 'kittentts') {
+      <label class="choice">
+        <input type="checkbox" [checked]="denoise()" (change)="denoise.set(!denoise())" />
+        {{ 'voice-clone.denoise' | translate }}
+      </label>
+      <p class="hint">{{ 'voice-clone.denoise-help' | translate }}</p>
+    }
     <div class="row">
       <button type="button" class="btn" (click)="back()">{{ 'voice-clone.back' | translate }}</button>
       <button type="button" class="btn btn-primary" [disabled]="refused() || busy() === 'check'" (click)="step.set('save')">
@@ -285,7 +298,17 @@
       <input type="checkbox" [checked]="keepRecording()" (change)="keepRecording.set(!keepRecording())" />
       {{ 'voice-clone.keep-recording' | translate }}
     </label>
-    <p class="hint">{{ 'voice-clone.keep-recording-help' | translate }}</p>
+    <p class="hint">{{ (engineId() === 'kittentts' ? 'voice-clone.kitten-keep-recording-help' : 'voice-clone.keep-recording-help') | translate }}</p>
+    @if (engineId() === 'kittentts') {
+      <label class="field">
+        <span>{{ 'voice-clone.preview-language' | translate }}</span>
+        <select [ngModel]="previewLanguage()" (ngModelChange)="previewLanguage.set($event)" [disabled]="busy() === 'create'">
+          @for (language of previewLanguages(); track language.code) {
+            <option [value]="language.code">{{ language.label }}</option>
+          }
+        </select>
+      </label>
+    }
     <p class="hint">{{ 'voice-clone.local-only' | translate }}</p>
     <div class="row">
       <button type="button" class="btn" [disabled]="busy() === 'create'" (click)="step.set('check')">{{ 'voice-clone.back' | translate }}</button>
@@ -302,11 +325,14 @@
   @if (step() === 'done' && profile(); as p) {
     <p>{{ 'voice-clone.done' | translate: { name: p.name } }}</p>
     <div class="row">
-      <button type="button" class="btn" (click)="togglePreview()">
-        {{ (playingPreview() ? 'voice-clone.stop' : 'voice-clone.play-preview') | translate }}
+      <button type="button" class="btn" [disabled]="generatingPreview()" (click)="togglePreview()">
+        {{ (generatingPreview() ? 'voice-clone.generating-preview' : playingPreview() ? 'voice-clone.stop' : 'voice-clone.play-preview') | translate }}
       </button>
       <button type="button" class="btn btn-primary" (click)="close()">{{ 'voice-clone.finish' | translate }}</button>
     </div>
+    @if (generatingPreview()) {
+      <p class="hint" role="status">{{ 'voice-clone.kitten-preview-help' | translate }}</p>
+    }
     <p class="hint">{{ (mode() === 'project' ? 'voice-clone.video-done-help' : 'voice-clone.done-help') | translate }}</p>
   }
 </div>

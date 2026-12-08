@@ -17,6 +17,8 @@ import {
   seriesLengthOf,
   seriesRequestOf,
   voiceFromVideoAvailability,
+  voiceFromVideoEngines,
+  pickVoiceFromVideoEngine,
   voiceFromVideoSetting,
   type DraftForm,
   type LeaveState,
@@ -234,9 +236,29 @@ describe('the voice of the person in the video', () => {
     expect(voiceFromVideoAvailability(vieneu, 'vi-VN')).toBe('ready');
   });
 
+  it('picks VieNeu-TTS 3.8 for Vietnamese and KittenTTS 2 for the languages it speaks', () => {
+    const engines = [
+      { id: 'kokoro', cloning: false, available: true, installed: true, languages: ['en', 'ja'] },
+      { id: 'kittentts', cloning: true, available: true, installed: true, languages: ['en', 'ja', 'ko'] },
+      { id: 'vieneu', cloning: true, available: true, installed: true, languages: ['vi'] },
+    ];
+    expect(voiceFromVideoEngines(engines).map((e) => e.id)).toEqual(['vieneu', 'kittentts']);
+    expect(pickVoiceFromVideoEngine(engines, 'vi-VN')?.id).toBe('vieneu');
+    expect(pickVoiceFromVideoEngine(engines, 'ja-JP')?.id).toBe('kittentts');
+    expect(voiceFromVideoAvailability(pickVoiceFromVideoEngine(engines, 'ko-KR'), 'ko-KR')).toBe('ready');
+    // Not installed yet: still the one that speaks the language, so the lock says "install".
+    const noKitten = engines.map((e) => (e.id === 'kittentts' ? { ...e, installed: false } : e));
+    expect(voiceFromVideoAvailability(pickVoiceFromVideoEngine(noKitten, 'ja-JP'), 'ja-JP')).toBe('install');
+    // No cloning engine speaks it: "language".
+    expect(voiceFromVideoAvailability(pickVoiceFromVideoEngine(engines, 'th-TH'), 'th-TH')).toBe('language');
+    expect(pickVoiceFromVideoEngine([engines[0]!], 'en')).toBeNull();
+  });
+
   it('is sent only with its declaration, and only when the voice can be made', () => {
     const base = { wanted: true, accepted: true, availability: 'ready' as const, statementVersion: '2026-11-01', statementText: 'Tôi có quyền…', locale: 'vi' };
     expect(voiceFromVideoSetting(base)).toMatchObject({ consent: { relation: 'source-video', statementVersion: '2026-11-01' }, locale: 'vi' });
+    expect(voiceFromVideoSetting({ ...base, engine: 'kittentts' })?.engine).toBe('kittentts');
+    expect(voiceFromVideoSetting({ ...base, engine: 'kokoro' })).not.toHaveProperty('engine');
     expect(voiceFromVideoSetting({ ...base, locale: 'en' })?.locale).toBe('en');
     expect(voiceFromVideoSetting({ ...base, accepted: false })).toBeUndefined();
     expect(voiceFromVideoSetting({ ...base, wanted: false })).toBeUndefined();

@@ -225,12 +225,15 @@ export async function describeProviderReadiness(
 
   if (provider.credentialService) {
     if (ctx.configured.has(provider.credentialService)) return ready;
+    const isCustom = provider.credentialService === 'custom';
     return {
       ...base,
       status: 'cloud-key-missing',
       ready: false,
-      message: `${name} needs an API key.`,
-      remediation: 'Add the API key in Settings → Cloud providers, or pick a local provider for this phase.',
+      message: isCustom ? `${name} needs a Base URL and model.` : `${name} needs an API key.`,
+      remediation: isCustom
+        ? 'Configure the Base URL and add/select a model in Settings → Cloud services & keys, or pick another translation provider.'
+        : 'Add the API key in Settings → Cloud providers, or pick a local provider for this phase.',
       action: { kind: 'open-credentials', ref: provider.credentialService },
     };
   }

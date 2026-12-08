@@ -7,7 +7,7 @@ import { ProviderRegistry } from '../providers/registry.js';
 import type { CancellableTtsProvider, VoiceCloner } from '../providers/types.js';
 import { acceptConsent, CONSENT_VERSION, consentStatements } from './consent.js';
 import { VoiceProfileService } from './profileService.js';
-import { isValidProfileId, projectOfProfileId, VoiceProfileStore } from './profileStore.js';
+import { isValidProfileId, PROFILE_FILES, projectOfProfileId, VoiceProfileStore } from './profileStore.js';
 import { checkProfileVoices } from './projectVoices.js';
 import { ReferencePrep } from './referencePrep.js';
 
@@ -190,6 +190,31 @@ describe('voice profiles', () => {
     const p = await service.create({ analysisId: a.analysisId, window: a.window, name: 'x', consent, keepRecording: false });
     expect(p.reference).toBeUndefined();
     expect(await fsp.readdir(store.dirOf(p.id))).not.toContain('reference.wav');
+  });
+
+  it('saves a KittenTTS voice before generating its preview on request', async () => {
+    const kitten = new FakeCloner('kittentts', service);
+    const synthesize = vi.spyOn(kitten, 'synthesizeSegments');
+    registry.registerTts(kitten);
+    const analysis = await analysed();
+    const previewText = '안녕하세요.';
+    const profile = await service.create({
+      analysisId: analysis.analysisId,
+      window: { startMs: 0, endMs: analysis.durationMs },
+      engine: 'kittentts',
+      name: 'My voice',
+      consent,
+    });
+    expect(profile.engine).toBe('kittentts');
+    expect(profile.enrollments.kittentts?.file).toBe(PROFILE_FILES.enrollment('kittentts'));
+    expect(synthesize).not.toHaveBeenCalled();
+    await service.renderPreview(profile, previewText, undefined, undefined, 'ko-KR');
+    expect(synthesize).toHaveBeenCalledWith(expect.objectContaining({
+      language: 'ko-KR',
+      voiceId: profile.id,
+      segments: [expect.objectContaining({ text: previewText })],
+    }), undefined);
+    expect((await fsp.stat(store.fileOf(profile.id, PROFILE_FILES.preview))).size).toBeGreaterThan(44);
   });
 
   it('refuses without consent before touching the recording', async () => {

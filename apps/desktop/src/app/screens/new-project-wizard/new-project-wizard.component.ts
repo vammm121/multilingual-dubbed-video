@@ -90,10 +90,17 @@ import {
   presetSplitsOver,
   seriesDraftFromPreset,
   seriesRequestOf,
+  pickVoiceFromVideoEngine,
   voiceFromVideoAvailability,
+  voiceFromVideoEngines,
   voiceFromVideoSetting,
   type LeaveWarning,
 } from './wizard-form';
+
+/** The cloning engines' names, as the hint and the reasons say them. */
+function cloneEngineLabel(id: string): string {
+  return id === 'kittentts' ? 'KittenTTS 2' : 'VieNeu-TTS 3.8';
+}
 
 /** The speaker-detection engine pack (enginePackCatalog.ts). */
 const SPEAKER_PACK = 'diarization-sherpa';
@@ -565,8 +572,17 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
 
   // -------- the voice of the person in the video (settings.voiceFromVideo) --------
 
-  /** The cloning engine (VieNeu-TTS 3.8) as this computer has it; null until asked. */
-  protected readonly cloneEngine = signal<VoiceEngineState | null>(null);
+  /**
+   * The cloning engines (VieNeu-TTS 3.8, KittenTTS 2) as this computer has
+   * them; null until asked.
+   */
+  protected readonly cloneEngines = signal<VoiceEngineState[] | null>(null);
+  /** The one that would make the voice for the dub language (null: none offered). */
+  protected readonly cloneEngine = computed(() =>
+    pickVoiceFromVideoEngine(this.cloneEngines() ?? [], this.settings().targetLanguage),
+  );
+  /** Its name, for the hint and the install reason. */
+  protected readonly cloneEngineLabel = computed(() => cloneEngineLabel(this.cloneEngine()?.id ?? 'vieneu'));
   /** The declarations, in the app's language; the source-video one is shown here. */
   protected readonly voiceConsent = signal<VoiceConsentStatements | null>(null);
   /** "Dub with the voice of the person in the video" is ticked. */
@@ -577,9 +593,11 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     voiceFromVideoAvailability(this.cloneEngine(), this.settings().targetLanguage),
   );
   protected readonly voiceFromVideoStatement = computed(() => this.voiceConsent()?.statements['source-video'] ?? '');
-  /** The languages the cloning engine speaks, by name, for the lock's reason. */
+  /** The languages the cloning engines speak, by name and engine, for the lock's reason. */
   protected readonly cloneEngineLanguages = computed(() =>
-    (this.cloneEngine()?.languages ?? []).map((l) => languageName(l, this.translate.locale())).join(', '),
+    voiceFromVideoEngines(this.cloneEngines() ?? [])
+      .map((e) => `${e.languages.map((l) => languageName(l, this.translate.locale())).join(', ')} (${cloneEngineLabel(e.id)})`)
+      .join('; '),
   );
 
   /**
@@ -597,11 +615,15 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
       statementVersion: this.voiceConsent()?.version,
       statementText: this.voiceFromVideoStatement(),
       locale: this.translate.locale(),
+      engine: this.cloneEngine()?.id,
     });
     untracked(() => {
       const current = this.settings().voiceFromVideo;
       const same =
-        current?.consent.statementVersion === value?.consent.statementVersion && current?.locale === value?.locale && !current === !value;
+        current?.consent.statementVersion === value?.consent.statementVersion &&
+        current?.locale === value?.locale &&
+        current?.engine === value?.engine &&
+        !current === !value;
       if (!same) this.patchSettings('voiceFromVideo', value);
     });
   });
@@ -627,7 +649,7 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
         this.voiceFromVideoAccepted.set(kept.consent.statementVersion === consent.version);
       }
       this.voiceConsent.set(consent);
-      this.cloneEngine.set(engines.find((e) => e.id === 'vieneu' && e.cloning) ?? null);
+      this.cloneEngines.set(voiceFromVideoEngines(engines));
     } catch {
       // The voices service is down: the choice is simply not offered.
     }

@@ -178,11 +178,43 @@ export function continueBlocker(f: {
 
 /**
  * Whether "Dub with the voice of the person in the video" can be ticked:
- * hidden where the cloning engine (VieNeu-TTS 3.8) is not offered on this
- * computer; locked, with the reason, while it is not installed or does not
- * speak the dub's language.
+ * hidden where no cloning engine (VieNeu-TTS 3.8, KittenTTS 2) is offered on
+ * this computer; locked, with the reason, while it is not installed or does
+ * not speak the dub's language.
  */
 export type VoiceFromVideoAvailability = 'hidden' | 'install' | 'language' | 'ready';
+
+/** The cloning engines that make the voice from the video, preferred first. */
+export const VOICE_FROM_VIDEO_ENGINE_IDS = ['vieneu', 'kittentts'] as const;
+export type VoiceFromVideoEngineId = (typeof VOICE_FROM_VIDEO_ENGINE_IDS)[number];
+
+interface CloneEngineLike {
+  id: string;
+  cloning?: boolean;
+  available: boolean;
+  installed: boolean;
+  languages: readonly string[];
+}
+
+/** The cloning engines this computer offers, in the order they are preferred. */
+export function voiceFromVideoEngines<E extends CloneEngineLike>(engines: readonly E[]): E[] {
+  return VOICE_FROM_VIDEO_ENGINE_IDS.map((id) => engines.find((e) => e.id === id && e.cloning !== false && e.available)).filter(
+    (e): e is E => e !== undefined,
+  );
+}
+
+/**
+ * The engine that would make the voice for this dub language: one that speaks
+ * it and is installed (VieNeu-TTS 3.8 for Vietnamese, KittenTTS 2 for
+ * English, Japanese, Korean…), else one that speaks it (to be installed),
+ * else the first offered (its availability then says "language").
+ */
+export function pickVoiceFromVideoEngine<E extends CloneEngineLike>(engines: readonly E[], targetLanguage: string): E | null {
+  const offered = voiceFromVideoEngines(engines);
+  const base = (targetLanguage.split('-')[0] ?? '').toLowerCase();
+  const speaks = (e: E): boolean => e.languages.includes(base);
+  return offered.find((e) => speaks(e) && e.installed) ?? offered.find(speaks) ?? offered[0] ?? null;
+}
 
 export function voiceFromVideoAvailability(
   engine: { available: boolean; installed: boolean; languages: readonly string[] } | null,
@@ -207,9 +239,14 @@ export function voiceFromVideoSetting(f: {
   statementVersion: string | undefined;
   statementText: string;
   locale: string;
+  /** The engine that makes the voice (pickVoiceFromVideoEngine). */
+  engine?: string;
   now?: Date;
 }): ProjectSettings['voiceFromVideo'] {
   if (!f.wanted || !f.accepted || f.availability !== 'ready' || !f.statementVersion) return undefined;
+  const engine = (VOICE_FROM_VIDEO_ENGINE_IDS as readonly string[]).includes(f.engine ?? '')
+    ? (f.engine as VoiceFromVideoEngineId)
+    : undefined;
   return {
     consent: {
       relation: 'source-video',
@@ -219,6 +256,7 @@ export function voiceFromVideoSetting(f: {
       method: 'declaration',
     },
     locale: f.locale === 'en' ? 'en' : 'vi',
+    ...(engine ? { engine } : {}),
   };
 }
 

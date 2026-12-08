@@ -28,6 +28,7 @@ const LIB: VoiceLibraryItem[] = [
 describe('libraryEngineFor', () => {
   it('names the library engines, OpenAI included', () => {
     expect(libraryEngineFor('vieneu-tts')).toBe('vieneu');
+    expect(libraryEngineFor('kittentts')).toBe('kittentts');
     expect(libraryEngineFor('zerotts')).toBe('zerotts');
     expect(libraryEngineFor('openai-tts')).toBe('openai');
   });

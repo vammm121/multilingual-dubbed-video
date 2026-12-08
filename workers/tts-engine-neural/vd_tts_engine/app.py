@@ -321,7 +321,8 @@ def synthesize_segments(req: SynthesizeRequest) -> Any:
             return _error(422, "TTS_VOICE_MISSING", str(exc))
         # Reject an incompatible preset before touching the model. Wrong
         # language/phonemizer must not degrade into a silent per-line fallback.
-        if getattr(_engine, "takes_language", False) and req.voiceId and hasattr(_engine, "voices"):
+        # Cloned voices (ref is not None) are cross-lingual profiles, not presets.
+        if ref is None and getattr(_engine, "takes_language", False) and req.voiceId and hasattr(_engine, "voices"):
             requested = req.voiceId.strip().split(":", 1)[-1].strip()
             compatible = {v.id for v in _engine.voices(req.language)}
             if requested not in compatible:

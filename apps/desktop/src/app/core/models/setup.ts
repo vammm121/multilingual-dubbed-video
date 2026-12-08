@@ -137,7 +137,7 @@ export type UpdatePreferencesChange = Partial<Omit<UpdatePreferences, 'concurren
 // ---------------------------------------------------------------------------
 
 /** Cloud AI services the app can call directly (per-phase, opt-in). */
-export type CloudServiceId = 'openai' | 'anthropic' | 'gemini' | 'assemblyai';
+export type CloudServiceId = 'openai' | 'anthropic' | 'gemini' | 'assemblyai' | 'custom';
 
 /** How Claude is reached: the Anthropic API key, or the user's Claude plan through Mother Claude. */
 export type ClaudeConnection = 'api-key' | 'mother-claude';
@@ -155,6 +155,8 @@ export interface CloudCredentialInfo {
   fromEnv?: boolean;
   baseUrl?: string;
   model?: string;
+  /** Saved custom model IDs for this service (custom OpenAI-compatible endpoint). */
+  models?: string[];
   /** Claude goes through Mother Claude instead of the API key. */
   via?: 'mother-claude';
   /** Claude only: Mother Claude's address, and whether a key for its HTTP API is saved (never the key). */
@@ -167,6 +169,8 @@ export interface SaveCredentialRequest {
   apiKey?: string | null;
   baseUrl?: string | null;
   model?: string | null;
+  /** Saved custom model IDs; null clears the list. */
+  models?: string[] | null;
   /** Claude only. Switching keeps the API key saved either way. */
   via?: ClaudeConnection;
   /** Claude only: Mother Claude's Base URL; null goes back to the default. */
@@ -190,6 +194,8 @@ export interface CredentialTestResult {
   detail: string;
   /** Claude through Mother Claude: the model that answered the test message. */
   model?: string;
+  /** Custom endpoint: model IDs returned by GET /models, when available. */
+  models?: string[];
 }
 
 /** Why a provider is (not) ready — mirrors the orchestrator readiness contract. */

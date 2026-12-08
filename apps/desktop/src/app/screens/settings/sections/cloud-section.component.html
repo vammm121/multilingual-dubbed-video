@@ -18,6 +18,200 @@
 <div class="card stack" id="key-assemblyai">
   <ng-container [ngTemplateOutlet]="service" [ngTemplateOutletContext]="{ $implicit: 'assemblyai' }" />
 </div>
+<div class="card stack" id="key-custom">
+  <div class="stack-sm">
+    <div class="card-head">
+      <h3>{{ 'settings.cloud.custom' | translate }}</h3>
+      @if (credentialFor('custom'); as cred) {
+        @if (cred.configured) {
+          <span class="badge badge-completed">
+            {{ 'settings.cloud.custom-ready-badge' | translate: { model: cred.model ?? '' } }}
+          </span>
+        } @else {
+          <span class="badge badge-pending">{{ 'settings.keys.not-configured' | translate }}</span>
+        }
+      }
+    </div>
+    <p class="hint">{{ 'settings.cloud.custom-uses' | translate }}</p>
+  </div>
+
+  <!-- Base URL -->
+  <label class="mc-field">
+    <span>{{ 'settings.cloud.custom-url' | translate }}</span>
+    <span class="cred-controls">
+      <input
+        type="text"
+        class="grow"
+        [placeholder]="'settings.cloud.custom-url-placeholder' | translate"
+        [ngModel]="customUrlInput() ?? customBaseUrl()"
+        (ngModelChange)="customUrlInput.set($event)"
+        name="custom-base-url"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button
+        type="button"
+        class="btn btn-sm"
+        (click)="saveCustomBaseUrl()"
+        [disabled]="credBusy() !== null || customUrlInput() === null"
+      >
+        {{ (isWorking('custom-url', 'save') ? 'settings.keys.saving' : 'settings.keys.save') | translate }}
+      </button>
+      @if (customBaseUrl()) {
+        <button type="button" class="btn btn-ghost btn-sm" (click)="clearCustomBaseUrl()" [disabled]="credBusy() !== null">
+          {{ (isWorking('custom-url', 'remove') ? 'settings.keys.removing' : 'settings.keys.remove') | translate }}
+        </button>
+      }
+    </span>
+  </label>
+  <p class="hint">{{ 'settings.cloud.custom-url-hint' | translate }}</p>
+
+  <!-- Optional API key -->
+  <label class="mc-field">
+    <span>{{ 'settings.cloud.custom-key' | translate }}</span>
+    <span class="cred-controls">
+      <input
+        type="password"
+        class="grow"
+        [placeholder]="(credentialFor('custom')?.maskedKey ? 'settings.cloud.custom-key-saved' : 'settings.cloud.custom-key-placeholder') | translate: { masked: credentialFor('custom')?.maskedKey ?? '' }"
+        [ngModel]="customKeyInput()"
+        (ngModelChange)="customKeyInput.set($event)"
+        name="custom-api-key"
+        autocomplete="off"
+      />
+      <button
+        type="button"
+        class="btn btn-sm"
+        (click)="saveCustomKey()"
+        [disabled]="credBusy() !== null || customKeyInput().trim().length === 0"
+      >
+        {{ (isWorking('custom-key', 'save') ? 'settings.keys.saving' : 'settings.keys.save') | translate }}
+      </button>
+      @if (credentialFor('custom')?.maskedKey && !credentialFor('custom')?.fromEnv) {
+        <button type="button" class="btn btn-ghost btn-sm" (click)="clearCustomKey()" [disabled]="credBusy() !== null">
+          {{ (isWorking('custom-key', 'remove') ? 'settings.keys.removing' : 'settings.keys.remove') | translate }}
+        </button>
+      }
+    </span>
+  </label>
+  <p class="hint">{{ 'settings.cloud.custom-key-hint' | translate }}</p>
+
+  <!-- Active model selector + Add custom model -->
+  <div class="stack-sm">
+    @if (customSavedModels().length > 0) {
+      <div class="opt" id="opt-custom-model">
+        <div class="opt-text">
+          <label class="opt-title" for="custom-model-select">{{ 'settings.cloud.custom-active-model' | translate }}</label>
+          <p class="hint">{{ 'settings.cloud.custom-active-model-hint' | translate }}</p>
+        </div>
+        <div class="opt-control">
+          <select
+            id="custom-model-select"
+            [ngModel]="customModel()"
+            (ngModelChange)="selectCustomModel($event)"
+            name="custom-model-select"
+            [disabled]="credBusy() !== null"
+          >
+            @for (m of customSavedModels(); track m) {
+              <option [value]="m">{{ m }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    }
+
+    <label class="mc-field">
+      <span>{{ 'settings.cloud.custom-add-model' | translate }}</span>
+      <span class="cred-controls">
+        <input
+          type="text"
+          class="grow"
+          [placeholder]="'settings.cloud.custom-add-model-placeholder' | translate"
+          [ngModel]="customNewModelInput()"
+          (ngModelChange)="customNewModelInput.set($event)"
+          (keydown.enter)="addCustomModel()"
+          name="custom-new-model"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button
+          type="button"
+          class="btn btn-sm"
+          (click)="addCustomModel()"
+          [disabled]="credBusy() !== null || customNewModelInput().trim().length === 0"
+        >
+          {{ (isWorking('custom-model', 'save') ? 'settings.keys.saving' : 'settings.cloud.custom-add-model-btn') | translate }}
+        </button>
+      </span>
+    </label>
+
+    @if (customSavedModels().length > 0) {
+      <div class="model-chips">
+        @for (m of customSavedModels(); track m) {
+          <span class="model-chip" [class.model-chip-active]="m === customModel()">
+            <button
+              type="button"
+              class="model-chip-select"
+              (click)="selectCustomModel(m)"
+              [disabled]="credBusy() !== null"
+            >
+              {{ m }}
+            </button>
+            <button
+              type="button"
+              class="model-chip-remove"
+              [attr.aria-label]="'settings.cloud.custom-remove-model-aria' | translate: { model: m }"
+              (click)="removeCustomModel(m)"
+              [disabled]="credBusy() !== null"
+            >
+              ×
+            </button>
+          </span>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Test connection & fetch models -->
+  <div class="cred-controls">
+    <button
+      type="button"
+      class="btn btn-sm"
+      (click)="testKey('custom')"
+      [disabled]="credBusy() !== null || !customBaseUrl()"
+      [title]="customBaseUrl() ? '' : ('settings.cloud.custom-test-title' | translate)"
+    >
+      {{ (testing() === 'custom' ? 'settings.keys.testing' : 'settings.cloud.custom-test-btn') | translate }}
+    </button>
+  </div>
+
+  @if (testResults()['custom']; as result) {
+    <p class="hint" [class.test-ok]="result.ok" [class.test-fail]="!result.ok">
+      {{ result.ok ? '✓' : '✗' }} {{ result.detail }}
+    </p>
+  }
+
+  @if (customUnaddedDiscoveredModels().length > 0) {
+    <div class="mc-panel stack-sm">
+      <p class="hint">{{ 'settings.cloud.custom-discovered-hint' | translate }}</p>
+      <div class="cred-controls">
+        <select #discoveredSelect class="grow" name="custom-discovered-model" [disabled]="credBusy() !== null">
+          @for (m of customUnaddedDiscoveredModels(); track m) {
+            <option [value]="m">{{ m }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          class="btn btn-sm"
+          (click)="addCustomModel(discoveredSelect.value)"
+          [disabled]="credBusy() !== null || !discoveredSelect.value"
+        >
+          {{ 'settings.cloud.custom-add-model-btn' | translate }}
+        </button>
+      </div>
+    </div>
+  }
+</div>
 
 <ng-template #service let-svc>
   <div class="stack-sm">

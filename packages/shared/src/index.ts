@@ -32,6 +32,7 @@ export type {
   SubtitleStyle,
   ProjectSettings,
   VoiceFromVideo,
+  VoiceFromVideoEngine,
   ProjectStatus,
   ProjectQueueEntry,
   Project,
@@ -51,7 +52,7 @@ export type {
   ReviseProjectInput,
   OutputLoudness,
 } from './models/domain.js';
-export { OUTPUT_LOUDNESS_LUFS, outputLoudnessLufs } from './models/domain.js';
+export { OUTPUT_LOUDNESS_LUFS, outputLoudnessLufs, VOICE_FROM_VIDEO_ENGINES } from './models/domain.js';
 
 // ---- Editor timeline -------------------------------------------------------
 export type {

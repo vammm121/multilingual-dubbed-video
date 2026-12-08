@@ -22,7 +22,13 @@ import {
 } from '@videodubber/shared';
 import type { CancellableTranslationProvider } from '../types.js';
 import type { CredentialsStore } from '../../credentials/credentialsStore.js';
-import { cloudPostJson, extractJsonObject, requireCredential, SERVICE_LABELS } from '../cloud/cloudHttp.js';
+import {
+  cloudPostJson,
+  extractJsonObject,
+  requireCredential,
+  requireCustomEndpointCredential,
+  SERVICE_LABELS,
+} from '../cloud/cloudHttp.js';
 import { claudeMessage, DEFAULT_CLAUDE_MODEL, sdkSend, type ClaudeSend } from '../cloud/claudeMessages.js';
 import {
   buildContextHeader,
@@ -187,6 +193,8 @@ const SERVICE_DEFAULTS: Record<
   // Claude goes through the official SDK (providers/cloud/claudeMessages.ts);
   // the model is the user's choice in Settings, Claude Opus 5.5 by default.
   anthropic: { baseUrl: 'https://api.anthropic.com/v1', model: DEFAULT_CLAUDE_MODEL, dialect: 'anthropic' },
+  // Custom OpenAI-compatible endpoint: baseUrl and model come from Settings.
+  custom: { baseUrl: '', model: '', dialect: 'openai' },
 };
 
 /** A segment for prompting: id + source text, plus optional timing for fitting. */
@@ -682,7 +690,36 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
   ) {
     this.credentialService = service;
     this.id = `${service}-translate`;
-    this.displayName = `${SERVICE_LABELS[service]} translation (cloud)`;
+    this.displayName =
+      service === 'custom' ? 'Custom endpoint translation' : `${SERVICE_LABELS[service]} translation (cloud)`;
+  }
+
+  /** Resolve baseUrl, model, optional apiKey, and dialect for the next call. */
+  private async resolveEndpoint(): Promise<{
+    baseUrl: string;
+    model: string;
+    apiKey: string | undefined;
+    dialect: 'openai' | 'anthropic';
+    via?: 'mother-claude';
+  }> {
+    const defaults = SERVICE_DEFAULTS[this.credentialService];
+    if (this.credentialService === 'custom') {
+      const cred = await requireCustomEndpointCredential(this.credentials);
+      return {
+        baseUrl: cred.baseUrl.replace(/\/+$/, ''),
+        model: cred.model,
+        apiKey: cred.apiKey,
+        dialect: 'openai',
+      };
+    }
+    const cred = await requireCredential(this.credentials, this.credentialService);
+    return {
+      baseUrl: (cred.baseUrl ?? defaults.baseUrl).replace(/\/+$/, ''),
+      model: cred.model ?? defaults.model,
+      apiKey: cred.apiKey,
+      dialect: defaults.dialect,
+      via: cred.via,
+    };
   }
 
   /**
@@ -693,28 +730,25 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
    * keep their JSON mode and the prompts' own format instructions.
    */
   async chatComplete(system: string | undefined, user: string, signal?: AbortSignal, opts?: ChatOptions): Promise<string> {
-    const cred = await requireCredential(this.credentials, this.credentialService);
-    const defaults = SERVICE_DEFAULTS[this.credentialService];
-    const baseUrl = (cred.baseUrl ?? defaults.baseUrl).replace(/\/$/, '');
-    const model = cred.model ?? defaults.model;
+    const { baseUrl, model, apiKey, dialect, via } = await this.resolveEndpoint();
     const sys = system ?? 'You are a professional subtitle/dubbing translator.';
-    return defaults.dialect === 'anthropic'
-      ? this.callAnthropic(baseUrl, cred.apiKey, model, user, signal, sys, opts, cred.via)
-      : this.callOpenAiCompatible(baseUrl, cred.apiKey, model, user, signal, sys);
+    return dialect === 'anthropic'
+      ? this.callAnthropic(baseUrl, apiKey ?? '', model, user, signal, sys, opts, via)
+      : this.callOpenAiCompatible(baseUrl, apiKey, model, user, signal, sys);
   }
 
   /** The model and endpoint the next request goes to (both come from Settings). */
   async modelIdentity(): Promise<string | undefined> {
     const cred = await this.credentials.get(this.credentialService);
     const defaults = SERVICE_DEFAULTS[this.credentialService];
-    return `${cred.model ?? defaults.model}@${(cred.baseUrl ?? defaults.baseUrl).replace(/\/$/, '')}`;
+    const baseUrl = (cred.baseUrl ?? defaults.baseUrl).replace(/\/+$/, '');
+    const model = cred.model ?? defaults.model;
+    if (!baseUrl || !model) return undefined;
+    return `${model}@${baseUrl}`;
   }
 
   async translateSegments(input: DubbingTranslationInput, signal?: AbortSignal): Promise<TranslationResult> {
-    const cred = await requireCredential(this.credentials, this.credentialService);
-    const defaults = SERVICE_DEFAULTS[this.credentialService];
-    const baseUrl = (cred.baseUrl ?? defaults.baseUrl).replace(/\/$/, '');
-    const model = cred.model ?? defaults.model;
+    const { baseUrl, model, apiKey, dialect, via } = await this.resolveEndpoint();
 
     const source = normalizeLanguageCode(input.sourceLanguage);
     const target = normalizeLanguageCode(input.targetLanguage);
@@ -722,9 +756,9 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
     const continuousNarration = input.continuousNarration === true;
 
     const send = (prompt: string, system?: string, opts?: ChatOptions): Promise<string> =>
-      defaults.dialect === 'anthropic'
-        ? this.callAnthropic(baseUrl, cred.apiKey, model, prompt, signal, system, opts, cred.via)
-        : this.callOpenAiCompatible(baseUrl, cred.apiKey, model, prompt, signal, system);
+      dialect === 'anthropic'
+        ? this.callAnthropic(baseUrl, apiKey ?? '', model, prompt, signal, system, opts, via)
+        : this.callOpenAiCompatible(baseUrl, apiKey, model, prompt, signal, system);
 
     // Document-level context: the project's character sheet (synopsis, cast,
     // glossary, pronoun/address plan) keeps Vietnamese xưng hô and terminology
@@ -805,30 +839,55 @@ export class LlmTranslationProvider implements CancellableTranslationProvider {
     return { segments: results, ...(generated ? { analysis: generated } : {}) };
   }
 
-  /** OpenAI-compatible chat completion (OpenAI itself + Gemini compat). */
+  /** OpenAI-compatible chat completion (OpenAI, Gemini compat, and Custom endpoint). */
   private async callOpenAiCompatible(
     baseUrl: string,
-    apiKey: string,
+    apiKey: string | undefined,
     model: string,
     prompt: string,
     signal?: AbortSignal,
     system = 'You are a professional subtitle/dubbing translator.',
   ): Promise<string> {
-    const data = await this.postJson<{ choices?: { message?: { content?: string } }[] }>(
-      `${baseUrl}/chat/completions`,
-      { Authorization: `Bearer ${apiKey}` },
-      {
-        model,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: prompt },
-        ],
-        temperature: 0.2,
-        response_format: { type: 'json_object' },
-      },
-      { service: this.credentialService, timeoutMs: this.timeoutMs, signal },
-    );
-    return data.choices?.[0]?.message?.content ?? '';
+    const headers: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
+    const payload: Record<string, unknown> = {
+      model,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+      // Stream custom endpoints so proxies receive SSE chunks immediately while
+      // reasoning/thinking models think (preventing 30s non-streaming header timeouts).
+      ...(this.credentialService === 'custom' ? { stream: true } : {}),
+    };
+    const opts = { service: this.credentialService, timeoutMs: this.timeoutMs, signal };
+    try {
+      const data = await this.postJson<{ choices?: { message?: { content?: string } }[] }>(
+        `${baseUrl}/chat/completions`,
+        headers,
+        payload,
+        opts,
+      );
+      return data.choices?.[0]?.message?.content ?? '';
+    } catch (err) {
+      // Some custom OpenAI-compatible gateways/models reject `response_format: json_object`
+      // with HTTP 400. Retry once without it; parseTranslationReply extracts JSON from prose/fences.
+      if (this.credentialService === 'custom' && err instanceof AppErrorException) {
+        const msg = `${err.appError.message} ${err.appError.cause ?? ''}`;
+        if (msg.includes('HTTP 400') && /response_format|json_object/i.test(msg)) {
+          const { response_format: _dropped, ...withoutFormat } = payload;
+          const retry = await this.postJson<{ choices?: { message?: { content?: string } }[] }>(
+            `${baseUrl}/chat/completions`,
+            headers,
+            withoutFormat,
+            opts,
+          );
+          return retry.choices?.[0]?.message?.content ?? '';
+        }
+      }
+      throw err;
+    }
   }
 
   /**

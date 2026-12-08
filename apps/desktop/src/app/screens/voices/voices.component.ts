@@ -212,7 +212,20 @@ export class VoicesComponent implements OnInit, OnDestroy {
   // ---- filters ---------------------------------------------------------------
 
   protected setFilter<K extends keyof VoiceFilterState>(key: K, value: VoiceFilterState[K]): void {
-    this.filter.update((f) => ({ ...f, [key]: value }));
+    this.filter.update((f) => {
+      const next = { ...f, [key]: value };
+      // When the user picks a specific engine (e.g. KittenTTS 2 or Kokoro) while
+      // the language filter is still on a language that engine does not speak
+      // (such as the default 'vi'), clear the language filter so its voices appear.
+      if (key === 'engine' && value && next.language) {
+        const engine = this.engines().find((e) => e.id === value);
+        const speaksLang =
+          !engine ||
+          engine.languages.some((l) => l === '*' || baseLanguage(l) === baseLanguage(next.language));
+        if (!speaksLang) next.language = '';
+      }
+      return next;
+    });
     this.limit.set(PAGE);
   }
 
@@ -302,7 +315,9 @@ export class VoicesComponent implements OnInit, OnDestroy {
     if (previewSource(item, own) === 'speak') {
       this.speaking.set(item.id);
       try {
-        url = await this.ipc.speakVoice(item.id, own || this.defaultSentence(item));
+        const filteredLanguage = this.filter().language;
+        const language = item.engine === 'kittentts' && item.languages.includes(filteredLanguage) ? filteredLanguage : undefined;
+        url = await this.ipc.speakVoice(item.id, own || (language ? sampleSentence(language) : this.defaultSentence(item)), language);
       } catch (err) {
         if (run === this.previewRun) {
           this.speaking.set(null);
@@ -447,21 +462,48 @@ export class VoicesComponent implements OnInit, OnDestroy {
     void this.reload();
   }
 
-  protected toggleProfilePreview(p: VoiceProfile): void {
+  protected async toggleProfilePreview(p: VoiceProfile): Promise<void> {
     if (this.playingProfile() === p.id) {
       this.stopPreview();
       return;
     }
     this.stopPreview();
-    const audio = new Audio(this.ipc.voiceProfileAudioUrl(p.id, 'preview', p.updatedAt));
-    this.audio = audio;
+    this.error.set(null);
+    const run = this.previewRun;
     this.playingProfile.set(p.id);
-    const ended = (): void => {
-      if (this.audio === audio) this.playingProfile.set(null);
+    const play = (version: string | number): Promise<void> => {
+      const audio = new Audio(this.ipc.voiceProfileAudioUrl(p.id, 'preview', version));
+      this.audio = audio;
+      audio.onended = () => {
+        if (this.audio === audio) this.playingProfile.set(null);
+      };
+      return audio.play();
     };
-    audio.onended = ended;
-    audio.onerror = ended;
-    void audio.play().catch(ended);
+    try {
+      await play(p.updatedAt);
+    } catch (err) {
+      if (run !== this.previewRun) return;
+      if (p.engine !== 'kittentts' || this.audio?.error === null) {
+        this.playingProfile.set(null);
+        this.error.set({ code: 'ENGINE_UNAVAILABLE', message: this.i18n.instant('voice-clone.preview-failed') });
+        return;
+      }
+      this.speaking.set(p.id);
+      try {
+        const language = this.filter().language || 'en';
+        const engine = this.engines().find((e) => e.id === p.engine);
+        const previewLanguage = engine?.languages.includes(language) ? language : 'en';
+        await this.ipc.previewVoiceProfile(p.id, sampleSentence(previewLanguage), previewLanguage);
+        if (run === this.previewRun) await play(Date.now());
+      } catch (previewError) {
+        if (run === this.previewRun) {
+          this.playingProfile.set(null);
+          this.error.set(toAppError(previewError));
+        }
+      } finally {
+        if (run === this.previewRun) this.speaking.set(null);
+      }
+    }
   }
 
   protected startRename(p: VoiceProfile): void {

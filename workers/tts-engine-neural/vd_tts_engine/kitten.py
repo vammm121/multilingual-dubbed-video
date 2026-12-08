@@ -23,6 +23,8 @@ from typing import Any
 from . import clipcache
 from .engine import EngineUnavailable
 from .engine38 import UnknownVoice
+from .kitten_voices import DEFAULT_VOICE, KITTEN_PRESET_VOICES, PRESET_BY_KEY
+from .presets import PresetVoice, base_language
 from .wavio import write_pcm16_wav
 
 logger = logging.getLogger("vd_tts_engine.kitten")
@@ -159,20 +161,57 @@ class KittenEngine:
         tmp.replace(output)
         return {"fingerprint": fingerprint, "engineVersion": ENGINE_VERSION, "codeFrames": 0}
 
+    def voices(self, language: str | None = None) -> list[PresetVoice]:
+        """Return built-in KittenTTS 2 preset voices, filtered by base language when given."""
+        if not language:
+            return list(KITTEN_PRESET_VOICES)
+        want = base_language(language)
+        return [v for v in KITTEN_PRESET_VOICES if any(base_language(l) == want for l in v.languages)]
+
+    def _resolve_preset_voice(self, voice_id: str | None) -> str:
+        """Resolve a catalog id ('kittentts-Bruno') or SDK name ('Bruno') to the SDK voice name."""
+        raw = (voice_id or "").strip()
+        if not raw:
+            return DEFAULT_VOICE
+        hit = PRESET_BY_KEY.get(raw.lower())
+        if hit is not None:
+            return hit.sdk_name
+        stripped = raw[len("kittentts-") :] if raw.lower().startswith("kittentts-") else raw
+        hit = PRESET_BY_KEY.get(stripped.lower())
+        if hit is not None:
+            return hit.sdk_name
+        # Also allow voices reported dynamically by a loaded backend.
+        available = getattr(self._backend, "available_voices", None)
+        if isinstance(available, (list, tuple, set, dict)):
+            for candidate in available:
+                if str(candidate).lower() == stripped.lower():
+                    return str(candidate)
+        raise UnknownVoice(f"Unknown KittenTTS 2 voice '{voice_id}'.")
+
     def validate_voice(self, voice_id: str | None, voice_ref: Any = None) -> None:
-        if voice_ref is None:
-            raise UnknownVoice("KittenTTS 2 requires an enrolled reference voice; it has no preset voice in VideoDubber.")
-        self._unpack_reference(voice_ref)
+        if voice_ref is not None:
+            self._unpack_reference(voice_ref)
+            return
+        self._resolve_preset_voice(voice_id)
 
     def clip_key(self, text: str, voice_id: str | None, voice_ref: Any = None, language: str | None = None, speed: float = 1.0) -> str:
         if not (text or "").strip():
             raise ValueError("empty text")
         self.validate_voice(voice_id, voice_ref)
-        return clipcache.clip_key(self.variant, f"{voice_ref.fingerprint}|{(language or '').lower()}", text, ENGINE_VERSION)
+        if voice_ref is not None:
+            voice_tag = str(voice_ref.fingerprint)
+        else:
+            voice_tag = f"preset:{self._resolve_preset_voice(voice_id)}"
+        return clipcache.clip_key(self.variant, f"{voice_tag}|{(language or '').lower()}", text, ENGINE_VERSION)
 
     def synth_many(self, texts: list[str], out_paths: list[str], voice_id: str | None, speed: float, voice_ref: Any = None, language: str | None = None) -> list[BaseException | None]:
         self._ensure_loaded()
-        reference, _ = self._unpack_reference(voice_ref)
+        reference: Path | None = None
+        preset_voice: str | None = None
+        if voice_ref is not None:
+            reference, _ = self._unpack_reference(voice_ref)
+        else:
+            preset_voice = self._resolve_preset_voice(voice_id)
         errors: list[BaseException | None] = []
         for text, out_path in zip(texts, out_paths):
             try:
@@ -180,7 +219,10 @@ class KittenEngine:
                 if not clean:
                     raise ValueError("empty text")
                 with self._synth_lock:
-                    audio = self._backend.generate(clean, reference=str(reference))
+                    if reference is not None:
+                        audio = self._backend.generate(clean, reference=str(reference))
+                    else:
+                        audio = self._backend.generate(clean, voice=preset_voice)
                 write_pcm16_wav(out_path, audio, self.sample_rate)
                 errors.append(None)
             except BaseException as exc:  # keep per-segment fallback contract

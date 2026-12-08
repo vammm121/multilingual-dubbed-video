@@ -10,6 +10,7 @@
  */
 import type { VoiceEngineId, VoiceEngineInfo, VoiceEntry, VoiceLicense } from '@videodubber/shared';
 import { splitSpeakerVoiceId, VOICE_ENGINE_PROVIDER } from '@videodubber/shared';
+import kittentts from './catalog/kittentts.json' with { type: 'json' };
 import kokoro from './catalog/kokoro.json' with { type: 'json' };
 import openai from './catalog/openai.json' with { type: 'json' };
 import piper from './catalog/piper.json' with { type: 'json' };
@@ -35,6 +36,7 @@ export const VOICE_CATALOGS: readonly VoiceCatalogFile[] = [
   piper,
   kokoro,
   supertonic,
+  kittentts,
   openai,
 ] as unknown as VoiceCatalogFile[];
 
@@ -176,7 +178,7 @@ export const VOICE_ENGINES: readonly VoiceEngineInfo[] = [
     id: 'kittentts',
     providerId: VOICE_ENGINE_PROVIDER.kittentts,
     packIds: ['tts-kittentts'],
-    languages: ['en', 'es', 'fr', 'de', 'it', 'pt', 'ja', 'ko'],
+    languages: catalogLanguages('kittentts'),
     cloning: true,
     crossLingual: true,
     speedControl: false,

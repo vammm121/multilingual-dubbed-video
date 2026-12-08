@@ -1,0 +1,2635 @@
+{
+ "engine": "kittentts",
+ "generatedAt": "2026-12-08T09:02:47.772Z",
+ "sources": [
+  {
+   "repo": "KittenML/kitten-tts-2",
+   "revision": "c93cb7c271baa51d9ae8204d5277988906f235a2"
+  }
+ ],
+ "languages": [
+  "ar",
+  "de",
+  "en",
+  "es",
+  "fr",
+  "hi",
+  "id",
+  "it",
+  "ja",
+  "ko",
+  "nl",
+  "pl",
+  "pt",
+  "ru",
+  "tr",
+  "zh"
+ ],
+ "voices": [
+  {
+   "id": "kittentts-AirportAnnouncer",
+   "engine": "kittentts",
+   "name": "Airport Announcer",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/004_airport_announcer.wav",
+    "sha256": "ee54ef372597a2901953c52167716a6e718f2d6d77c7c5a760f2cdc68c7b7f99",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Alfred",
+   "engine": "kittentts",
+   "name": "Alfred",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/tender_older_male.wav",
+    "sha256": "edee2cbf61af6f64d48047cdcf9c003f893fe4943fce1dc98e7841b406f6756b",
+    "bytes": 760398
+   }
+  },
+  {
+   "id": "kittentts-Arabic",
+   "engine": "kittentts",
+   "name": "Arabic",
+   "languages": [
+    "ar"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/ar_arabic.wav",
+    "sha256": "9d83311f7573e22af511f68a8794bda9e000fb3c43f2bcba5bde5b0ec2966447",
+    "bytes": 455118
+   }
+  },
+  {
+   "id": "kittentts-ArabicFalconer",
+   "engine": "kittentts",
+   "name": "Arabic Falconer",
+   "languages": [
+    "ar"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/215_falconer_ar.wav",
+    "sha256": "cffe911f56e996ea8f5d04af404bf135abaf4c75a6b96aea79fe92de69741892",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ArabicMother",
+   "engine": "kittentts",
+   "name": "Arabic Mother",
+   "languages": [
+    "ar"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/213_mother_ar.wav",
+    "sha256": "efd3bdac8389b0f526a34170823d47a3e30ccd1b934c3d91cf222f5de5c9ea50",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ArabicNews",
+   "engine": "kittentts",
+   "name": "Arabic News",
+   "languages": [
+    "ar"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/210_news_ar.wav",
+    "sha256": "1f183c2e89912134711bd42bcd3498e60661ace36c283b0923046020ba182e98",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-AudiobookNarratorFemale",
+   "engine": "kittentts",
+   "name": "Audiobook Narrator Female",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/010_audiobook_narrator_female.wav",
+    "sha256": "9974787f1c2f3d53b3472d75869e7358f8d852cd7098d496419e0b13183ab212",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Bella",
+   "engine": "kittentts",
+   "name": "Bella",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_2_female.wav",
+    "sha256": "cd87018a8c2046a01b4b60f46981d1695a11ac5430733d1a45fc3e071e819e98",
+    "bytes": 587036
+   }
+  },
+  {
+   "id": "kittentts-BoredTeenager",
+   "engine": "kittentts",
+   "name": "Bored Teenager",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/019_bored_teenager.wav",
+    "sha256": "34fceafb6f5bf7dfe0b555d7a175c9331e02f3efe928bd5c4a41243b0897a603",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Bruno",
+   "engine": "kittentts",
+   "name": "Bruno",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_3_male.wav",
+    "sha256": "659b6b7000c74f2a2132bc1d7aca72cdd767ad3eab3865c5af1ea8e4d1e086c1",
+    "bytes": 477452
+   }
+  },
+  {
+   "id": "kittentts-CalmHostageNegotiator",
+   "engine": "kittentts",
+   "name": "Calm Hostage Negotiator",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/027_calm_hostage_negotiator.wav",
+    "sha256": "e97196d742f8d8fe383738153fe92dcaef12c006671391346155deee76086c7c",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Chinese",
+   "engine": "kittentts",
+   "name": "Chinese",
+   "languages": [
+    "zh"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/zh_chinese.wav",
+    "sha256": "15660b287cf56bcdcbb2f84c6f98bc03e8cf7751ac692277730c092709c1a53e",
+    "bytes": 478158
+   }
+  },
+  {
+   "id": "kittentts-ChineseLivestreamSeller",
+   "engine": "kittentts",
+   "name": "Chinese Livestream Seller",
+   "languages": [
+    "zh"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/197_livestream_seller_zh.wav",
+    "sha256": "5f90506d70116c7fb1d198866050ba64de646a41429018c9753fcfc02b8e6713",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ChineseNewsCctv",
+   "engine": "kittentts",
+   "name": "Chinese News Cctv",
+   "languages": [
+    "zh"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/192_news_cctv_zh.wav",
+    "sha256": "7bb6a61b217375d95a6a25522d10fc0cf65f1bf4556f48a49d89062a35fba974",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ChineseXianxiaMaster",
+   "engine": "kittentts",
+   "name": "Chinese Xianxia Master",
+   "languages": [
+    "zh"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/196_xianxia_master_zh.wav",
+    "sha256": "49df8370838c750ab1b8ddb76bbc77f60e8d8da7dacae80c5c246c0895c7b43e",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Claire",
+   "engine": "kittentts",
+   "name": "Claire",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/playful_professional_female.wav",
+    "sha256": "ab8272440760aab0d0f8f69a30354b79e1804dcd0480a8471ec5ae044ddce89b",
+    "bytes": 521934
+   }
+  },
+  {
+   "id": "kittentts-Dante",
+   "engine": "kittentts",
+   "name": "Dante",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/playful_smooth_young_male.wav",
+    "sha256": "c19d73a91fa132a9b502bc4ffbb0ed331045907a18c3bdd781fda003099ee68b",
+    "bytes": 489102
+   }
+  },
+  {
+   "id": "kittentts-Diana",
+   "engine": "kittentts",
+   "name": "Diana",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/11_stern_military_officer_female.wav",
+    "sha256": "ccb58b54dd3ad454fa5e85be9773659373681e124b0eb30b9d46633568918620",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Dolores",
+   "engine": "kittentts",
+   "name": "Dolores",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/southern_elderly_female.wav",
+    "sha256": "0bbc8a0b9350c07b59703ce88e917104c6ad1515ff40debbcf8ea94fde545dcc",
+    "bytes": 794958
+   }
+  },
+  {
+   "id": "kittentts-DutchBaker",
+   "engine": "kittentts",
+   "name": "Dutch Baker",
+   "languages": [
+    "nl"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/233_baker_nl.wav",
+    "sha256": "eae845fa26d49d7aabcca8c2837e5cddf3169466a86f085549ceab60f72eb64c",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-DutchGrandpaStory",
+   "engine": "kittentts",
+   "name": "Dutch Grandpa Story",
+   "languages": [
+    "nl"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/230_grandpa_story_nl.wav",
+    "sha256": "fc33077700a4301fb862d0fcc3b6d4828369f79c9162f171239ac86cd3308ee7",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-DutchWeatherPresenter",
+   "engine": "kittentts",
+   "name": "Dutch Weather Presenter",
+   "languages": [
+    "nl"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/229_weather_presenter_nl.wav",
+    "sha256": "f9a697aabd5fab19167b95889e7be0d15ccd09868f90dd366987e9bacaadfa46",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Edith",
+   "engine": "kittentts",
+   "name": "Edith",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/22_elderly_grandmother_soft_female.wav",
+    "sha256": "3e1856dfe08e5e599e1f5e0639c7afc8ebd0fc1972fa53700d4b7eb0b11ffdbb",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Eleanor",
+   "engine": "kittentts",
+   "name": "Eleanor",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/55_somber_historian_female.wav",
+    "sha256": "dcc9f4d7c82d7dc1ee26300581c539469df498bf7dae9922f2b707a3cf98755e",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Elliot",
+   "engine": "kittentts",
+   "name": "Elliot",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/grieving_young_male.wav",
+    "sha256": "7ea5d618b55c1a9cd9e0a5b52be794c067d811c23fd002664decd28926e3a03d",
+    "bytes": 623886
+   }
+  },
+  {
+   "id": "kittentts-FairytaleNarratorWhimsical",
+   "engine": "kittentts",
+   "name": "Fairytale Narrator Whimsical",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/012_fairytale_narrator_whimsical.wav",
+    "sha256": "590703249426717f6436ba36fc8dece71810908f4b9fa49f6a3073c58fe7be11",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Frank",
+   "engine": "kittentts",
+   "name": "Frank",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/46_grizzled_war_veteran_gravelly_male.wav",
+    "sha256": "978307fa34aa85b9160ad66852d5f240c46089a9cda864529e7e52a6dc2f771d",
+    "bytes": 529964
+   }
+  },
+  {
+   "id": "kittentts-French",
+   "engine": "kittentts",
+   "name": "French",
+   "languages": [
+    "fr"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/fr_french.wav",
+    "sha256": "746ced265aebbfb375767531e9edaf488f5f7e9831d45fe0c7fec779b6d5512c",
+    "bytes": 462030
+   }
+  },
+  {
+   "id": "kittentts-FrenchDocumentary",
+   "engine": "kittentts",
+   "name": "French Documentary",
+   "languages": [
+    "fr"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/163_documentary_fr.wav",
+    "sha256": "e956586506ccb8f229a4f34584f48986d8fbea21568fa58926fa8bb3c55184ac",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-FrenchGrandmereRecette",
+   "engine": "kittentts",
+   "name": "French Grandmere Recette",
+   "languages": [
+    "fr"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/165_grandmere_recette_fr.wav",
+    "sha256": "592668e38994e6364dfe6400ce9ff603805bfff1e493b58ae8610f398d80b47e",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-FrenchTeacher",
+   "engine": "kittentts",
+   "name": "French Teacher",
+   "languages": [
+    "fr"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/167_teacher_fr.wav",
+    "sha256": "fd9874ba70e351518d80f0c34fe26b2315881cfafb004528b2d48ec8fddc6c9c",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-FrenchWaiter",
+   "engine": "kittentts",
+   "name": "French Waiter",
+   "languages": [
+    "fr"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/162_waiter_fr.wav",
+    "sha256": "a9ce2036b0768c2476276b808d4a29e3015a823a7d05e48ffa3eb0f8927fee85",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-German",
+   "engine": "kittentts",
+   "name": "German",
+   "languages": [
+    "de"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/de_german.wav",
+    "sha256": "07540ffc64986777e50c1d9ff123978c77363ee9f20f07a628fa2a36d90b2093",
+    "bytes": 455118
+   }
+  },
+  {
+   "id": "kittentts-GermanKneipe",
+   "engine": "kittentts",
+   "name": "German Kneipe",
+   "languages": [
+    "de"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/169_kneipe_de.wav",
+    "sha256": "1ae847d6877e554806f52ead2946ee3aef3584e72fce784e69649cb4de064293",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-GermanProfessor",
+   "engine": "kittentts",
+   "name": "German Professor",
+   "languages": [
+    "de"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/171_professor_de.wav",
+    "sha256": "bd808dca2b7eeb1a849683e47440956a9602669ed1007797f8b72b3442c6132d",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-GermanTrainAnnouncement",
+   "engine": "kittentts",
+   "name": "German Train Announcement",
+   "languages": [
+    "de"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/168_train_announcement_de.wav",
+    "sha256": "cd3626635a1664fa9f1cebef95ca5ba9b6ac429c417a7cb522d23c6c5e1ae286",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Grace",
+   "engine": "kittentts",
+   "name": "Grace",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/29_soothing_nurse_female.wav",
+    "sha256": "a640d4678a16f7785720ca4d5fa6401e4b7f259a9cd173ff838ce4202731c627",
+    "bytes": 529964
+   }
+  },
+  {
+   "id": "kittentts-GrandmaBedtimeStory",
+   "engine": "kittentts",
+   "name": "Grandma Bedtime Story",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/008_grandma_bedtime_story.wav",
+    "sha256": "2768f582558031c26d721f7057501b93c43f218226ca54efd763a97da7445622",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-GriefEulogy",
+   "engine": "kittentts",
+   "name": "Grief Eulogy",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/023_grief_eulogy.wav",
+    "sha256": "96560483c2da56a5c049236a4cfe4c96c05a6320281796a807615b09b4f3ac01",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Herbert",
+   "engine": "kittentts",
+   "name": "Herbert",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/06_elderly_professor_wise_male.wav",
+    "sha256": "e38e5ca2c40e0d4d5e7b59d00334dc447f4809e09718f49b642ea706f740071d",
+    "bytes": 529964
+   }
+  },
+  {
+   "id": "kittentts-Hindi",
+   "engine": "kittentts",
+   "name": "Hindi",
+   "languages": [
+    "hi"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/hi_hindi.wav",
+    "sha256": "b88c83ba7ad130dab669db7bc2f06bd2e0a6dd21457904f92ed01d88eceecb73",
+    "bytes": 478158
+   }
+  },
+  {
+   "id": "kittentts-HindiBollywoodDrama",
+   "engine": "kittentts",
+   "name": "Hindi Bollywood Drama",
+   "languages": [
+    "hi"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/219_bollywood_drama_hi.wav",
+    "sha256": "4bf74eee6c0223928c5be779b4133f6a51297318ef13e28b39a23d381ba23b23",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-HindiCollegeFriends",
+   "engine": "kittentts",
+   "name": "Hindi College Friends",
+   "languages": [
+    "hi"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/221_college_friends_hi.wav",
+    "sha256": "04a884870e8afd46e7e906a6605bb3419b6596539ef93e1ac2939c7154be3257",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-HindiDadiKahani",
+   "engine": "kittentts",
+   "name": "Hindi Dadi Kahani",
+   "languages": [
+    "hi"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/217_dadi_kahani_hi.wav",
+    "sha256": "6267732800fcbd3f488a535013a2db4b1efa8b4c194db85f0216597fd4f5a796",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-HindiYogaTeacher",
+   "engine": "kittentts",
+   "name": "Hindi Yoga Teacher",
+   "languages": [
+    "hi"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/220_yoga_teacher_hi.wav",
+    "sha256": "fee4efc76b1ca31db3aef42be1257e48f7a2564d06eddb8e9110bac5a4cc3350",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Hugo",
+   "engine": "kittentts",
+   "name": "Hugo",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_4_male.wav",
+    "sha256": "872a1179583b8ea9ec040acbb66a7dfbb16de0574d263f0b73b1e31b0257e059",
+    "bytes": 568220
+   }
+  },
+  {
+   "id": "kittentts-IndonesianNewsAnchor",
+   "engine": "kittentts",
+   "name": "Indonesian News Anchor",
+   "languages": [
+    "id"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/242_news_anchor_id.wav",
+    "sha256": "664eeb51b0c0515bffdfa8859166322cafc1ca4c5cbfdc4d6f54c5e613573725",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-IndonesianTourGuide",
+   "engine": "kittentts",
+   "name": "Indonesian Tour Guide",
+   "languages": [
+    "id"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/241_tour_guide_id.wav",
+    "sha256": "c1358a6d60cc7eadc5248a65dbe7b607922c47fb58671e176eea0a875052a9ea",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Iris",
+   "engine": "kittentts",
+   "name": "Iris",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/43_hushed_museum_guide_female.wav",
+    "sha256": "451fc5dad347c4645b7581f4efc9bc3d2a7014e327a2db42d8bc6a3d84071c21",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Italian",
+   "engine": "kittentts",
+   "name": "Italian",
+   "languages": [
+    "it"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/it_italian.wav",
+    "sha256": "87e8de95015d79e513ae7782b195915050cb1d9e83100672539de52e8f993fb4",
+    "bytes": 455118
+   }
+  },
+  {
+   "id": "kittentts-ItalianFashionDesigner",
+   "engine": "kittentts",
+   "name": "Italian Fashion Designer",
+   "languages": [
+    "it"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/177_fashion_designer_it.wav",
+    "sha256": "7f72782769757dfdfa8ad25aee4bcae714afa17d90b9fbc72dc0e75a2380f46f",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ItalianFootballFan",
+   "engine": "kittentts",
+   "name": "Italian Football Fan",
+   "languages": [
+    "it"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/176_football_fan_it.wav",
+    "sha256": "56396cbfd57ed1463e1128a863a8ecb3ae3090af6d4d2f2b9c52746524b8f428",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ItalianGondolier",
+   "engine": "kittentts",
+   "name": "Italian Gondolier",
+   "languages": [
+    "it"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/175_gondolier_it.wav",
+    "sha256": "dcedbd56d20fd2fc412d6ad892655b9cae6189db50615b76acd14e33d201e8a9",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ItalianNonnaKitchen",
+   "engine": "kittentts",
+   "name": "Italian Nonna Kitchen",
+   "languages": [
+    "it"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/174_nonna_kitchen_it.wav",
+    "sha256": "d4d58aae78ea55ba3a2b3a767d7bddc240540d8722a9a08107a8c83c086666bd",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-ItalianOperaTenor",
+   "engine": "kittentts",
+   "name": "Italian Opera Tenor",
+   "languages": [
+    "it"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/179_opera_tenor_it.wav",
+    "sha256": "41625beb6ab98f0383e6a592b7874ca618765d66b4a9891955d3efea77776bba",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-JapaneseAnimeHeroine",
+   "engine": "kittentts",
+   "name": "Japanese Anime Heroine",
+   "languages": [
+    "ja"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/200_anime_heroine_ja.wav",
+    "sha256": "0e984f306aafbd99522c93d52196a1602655243b05b8534267d2dc99e9aeae45",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-JapaneseGrandma",
+   "engine": "kittentts",
+   "name": "Japanese Grandma",
+   "languages": [
+    "ja"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/201_grandma_ja.wav",
+    "sha256": "ec6eda633800b52d2ce485707c0ee9c630ffe2914fe21652947e1ad874c1526b",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-JapaneseSalarymanApology",
+   "engine": "kittentts",
+   "name": "Japanese Salaryman Apology",
+   "languages": [
+    "ja"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/202_salaryman_apology_ja.wav",
+    "sha256": "3160742b20204db656c038b0cc95dfce26281827d952da64c974a7532936cc57",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-JapaneseTrainConductor",
+   "engine": "kittentts",
+   "name": "Japanese Train Conductor",
+   "languages": [
+    "ja"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/198_train_conductor_ja.wav",
+    "sha256": "99540b5b427fa7860270927e154c1b55d875a628e4466c8918da6191d8c5c33e",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Jasper",
+   "engine": "kittentts",
+   "name": "Jasper",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_2_male.wav",
+    "sha256": "e950331d5788b42a69695f031ae96ec041ccbae1a1354374104d3d4c039661f1",
+    "bytes": 532844
+   }
+  },
+  {
+   "id": "kittentts-Julian",
+   "engine": "kittentts",
+   "name": "Julian",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/54_dreamy_poet_soft_male.wav",
+    "sha256": "23680e1368cc7d126b2822c0a31c966ebe9c26327fc3d68e633b0c1390b48f40",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Kiki",
+   "engine": "kittentts",
+   "name": "Kiki",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_5_female.wav",
+    "sha256": "200750b1506328c02296c7345600f0a10b82046c82ecaf3c855887d54869fd91",
+    "bytes": 531836
+   }
+  },
+  {
+   "id": "kittentts-KoreanGrandpaAdvice",
+   "engine": "kittentts",
+   "name": "Korean Grandpa Advice",
+   "languages": [
+    "ko"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/208_grandpa_advice_ko.wav",
+    "sha256": "aaafd95c9a58dca844e4131f11f7f3055aff44d3deddb04404d848f0035fc50a",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-KoreanKdramaConfession",
+   "engine": "kittentts",
+   "name": "Korean Kdrama Confession",
+   "languages": [
+    "ko"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/205_kdrama_confession_ko.wav",
+    "sha256": "4dc6b772680b64cc6dfe3733788cad61b169249a6dbff314c3f7474ebe64168d",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-KoreanNewsAnchor",
+   "engine": "kittentts",
+   "name": "Korean News Anchor",
+   "languages": [
+    "ko"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/204_news_anchor_ko.wav",
+    "sha256": "f3f79b4f14fcb27609d92f6e22911ff9b4fdab6d563ff958959536799c9191a5",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Laurence",
+   "engine": "kittentts",
+   "name": "Laurence",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/17_dramatic_stage_actor_male.wav",
+    "sha256": "21eaf5823db802197df93107d586d6aeaedd5dd2b536c51ffb5b2f37c6a09689",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Leo",
+   "engine": "kittentts",
+   "name": "Leo",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_5_male.wav",
+    "sha256": "e40db26e40a1cd974165f16df815a4c1ad644c637113ae6472850089ff5e3a3c",
+    "bytes": 551804
+   }
+  },
+  {
+   "id": "kittentts-Luna",
+   "engine": "kittentts",
+   "name": "Luna",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_3_female.wav",
+    "sha256": "de9f4b750650219f97ce39fcec0f060d540e756ec2d37ad55b64be45d311d3f8",
+    "bytes": 483068
+   }
+  },
+  {
+   "id": "kittentts-Maeve",
+   "engine": "kittentts",
+   "name": "Maeve",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/18_warm_storyteller_cozy_female.wav",
+    "sha256": "32dc6c7067b8abaee14a1c6710dbd65765d9d7ea64eb5e33ce6be4372986f0ca",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Marcus",
+   "engine": "kittentts",
+   "name": "Marcus",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/03_radio_dj_smooth_male.wav",
+    "sha256": "b697a2a9e0bd35fcf7e9d6a5fa11b2f9373be3ebd763cc46db441fe67ec41b9c",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Martha",
+   "engine": "kittentts",
+   "name": "Martha",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/76_weathered_radio_journalist_female.wav",
+    "sha256": "22a8612400f759036ac0361a65a3c382173d26400dbdbcd1ba77e64a0776df38",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Matthew",
+   "engine": "kittentts",
+   "name": "Matthew",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/exhausted_mechanic_male.wav",
+    "sha256": "6c0703c6c03cf2f60d66aaf7162f2c766e13716f87bf17954079dcd84e117d3c",
+    "bytes": 658446
+   }
+  },
+  {
+   "id": "kittentts-Miles",
+   "engine": "kittentts",
+   "name": "Miles",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/24_gentle_librarian_male.wav",
+    "sha256": "1de81cc87e7ff5af2ba7792729a02936ae3eb3d0543a2231bf3c5882a5ab9a39",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-NervousFirstDate",
+   "engine": "kittentts",
+   "name": "Nervous First Date",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/022_nervous_first_date.wav",
+    "sha256": "0a8793e55f099786fc2a0ff4e134477239e907cbca8dbde5d4c32f090753cc31",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-NewsAnchorFemale",
+   "engine": "kittentts",
+   "name": "News Anchor Female",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/001_news_anchor_female.wav",
+    "sha256": "5fd1ec0cee8fcc5b2226b21fb3c80021deff5a8c8b4d849310704802d970ed38",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Otis",
+   "engine": "kittentts",
+   "name": "Otis",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/63_rumbling_blues_musician_male.wav",
+    "sha256": "dbefe6af9c76f7350b1c1f2851114b78c2094c49761ed6b20ed17968291f5df4",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-PilotCabinAnnouncement",
+   "engine": "kittentts",
+   "name": "Pilot Cabin Announcement",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/006_pilot_cabin_announcement.wav",
+    "sha256": "eb7d32ac7413e41da73077f144b6c8a76250cb6d07ea8bd28a2762789daf29a5",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PolishBabciaPierogi",
+   "engine": "kittentts",
+   "name": "Polish Babcia Pierogi",
+   "languages": [
+    "pl"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/234_babcia_pierogi_pl.wav",
+    "sha256": "740b209606d58ececfdae5c062a50974504fb91f7c3aa5d2cfd1ad14e7a50eac",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PolishMountainGuide",
+   "engine": "kittentts",
+   "name": "Polish Mountain Guide",
+   "languages": [
+    "pl"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/236_mountain_guide_pl.wav",
+    "sha256": "fa6f1c655bb7fe5d36b17ffed27e6396af8f8fb10c86a74a8455593398a95f26",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PolishNewsAnchor",
+   "engine": "kittentts",
+   "name": "Polish News Anchor",
+   "languages": [
+    "pl"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/235_news_anchor_pl.wav",
+    "sha256": "9dfebb618d53cd17122267da89f540b7032b6d4c79ded3d52136cce27ae270b2",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PolishPoetryStudent",
+   "engine": "kittentts",
+   "name": "Polish Poetry Student",
+   "languages": [
+    "pl"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/239_poetry_student_pl.wav",
+    "sha256": "c8e359d119fed624df12cc08e72085e19517a1f797897cd83a2db533e34308d4",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Portuguese",
+   "engine": "kittentts",
+   "name": "Portuguese",
+   "languages": [
+    "pt"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/pt_portuguese.wav",
+    "sha256": "63f1b9e513b2bf3b1df9419d68a150347ea768176205449b20cffb0d740ac4f1",
+    "bytes": 455118
+   }
+  },
+  {
+   "id": "kittentts-PortugueseBeach",
+   "engine": "kittentts",
+   "name": "Portuguese Beach",
+   "languages": [
+    "pt"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/180_beach_pt.wav",
+    "sha256": "ed10e04ae994f2f385ede76b757b8d5e6072e85be44c3b74469186903e0c6386",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PortugueseBusiness",
+   "engine": "kittentts",
+   "name": "Portuguese Business",
+   "languages": [
+    "pt"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/182_business_pt.wav",
+    "sha256": "98f1087c9ad8174e7aac7134ea4a393ba07885291971fffcfe041eb6919224b2",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PortugueseFado",
+   "engine": "kittentts",
+   "name": "Portuguese Fado",
+   "languages": [
+    "pt"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/181_fado_pt.wav",
+    "sha256": "4ce4a7df9b92974f1b0537dc831239a2b2417fcdc445bc54426662f8d468b062",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PortugueseGrandpaFarm",
+   "engine": "kittentts",
+   "name": "Portuguese Grandpa Farm",
+   "languages": [
+    "pt"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/183_grandpa_farm_pt.wav",
+    "sha256": "856d842862fedc625b3271b1b57c862ce6b58b4a47fca0f0b827ce0c40c928c7",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-PortugueseNewsAnchor",
+   "engine": "kittentts",
+   "name": "Portuguese News Anchor",
+   "languages": [
+    "pt"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/185_news_anchor_pt.wav",
+    "sha256": "243c2e8dcf739f80a1f1f914ab5d2dbdb1a7b4a167997853a88f9ee7de00001a",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Raven",
+   "engine": "kittentts",
+   "name": "Raven",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/controlled_fury_young_female.wav",
+    "sha256": "c82929687b0ebf0ba80facce4dc31ba5ac3d937da628be17e39885a1eb42ecbc",
+    "bytes": 454542
+   }
+  },
+  {
+   "id": "kittentts-Reginald",
+   "engine": "kittentts",
+   "name": "Reginald",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/42_distinguished_elderly_diplomat_male.wav",
+    "sha256": "c1b8bfcaffb0ce30eb1543179f286d7e6e959d86a0318849bf215ea1f9b0f84d",
+    "bytes": 529964
+   }
+  },
+  {
+   "id": "kittentts-Rosie",
+   "engine": "kittentts",
+   "name": "Rosie",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/kitten_v08_voice_4_female.wav",
+    "sha256": "1ff68b1309fabe3c464a6228e848cf793a38b1e7797bda67faedfc595a36bae6",
+    "bytes": 486092
+   }
+  },
+  {
+   "id": "kittentts-Russian",
+   "engine": "kittentts",
+   "name": "Russian",
+   "languages": [
+    "ru"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/ru_russian.wav",
+    "sha256": "a7ce899d85323ca4b51eec343cc2058ebcbf8eac838d65680019661add124d3c",
+    "bytes": 455118
+   }
+  },
+  {
+   "id": "kittentts-RussianBabushka",
+   "engine": "kittentts",
+   "name": "Russian Babushka",
+   "languages": [
+    "ru"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/186_babushka_ru.wav",
+    "sha256": "50fec27caea05c9d4f50ef4bf68215def7fe71725de8d9b8b5c5f5c6819da4f8",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-RussianFairyTale",
+   "engine": "kittentts",
+   "name": "Russian Fairy Tale",
+   "languages": [
+    "ru"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/191_fairy_tale_ru.wav",
+    "sha256": "31c6256ad455252b08831e8bb115e57c1eb3ee643810da9806376bf6ce511fc0",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-RussianHockeyCheer",
+   "engine": "kittentts",
+   "name": "Russian Hockey Cheer",
+   "languages": [
+    "ru"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/190_hockey_cheer_ru.wav",
+    "sha256": "1c3ee3707c7706b4ece063dcaaf245e587b18405f7b06d19e8d01eecff4bfefe",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-RussianLiteratureTeacher",
+   "engine": "kittentts",
+   "name": "Russian Literature Teacher",
+   "languages": [
+    "ru"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/188_literature_teacher_ru.wav",
+    "sha256": "07a766e6a6fb8386471ca9562765c30c2cf02f9003c3bacaba67fb81efdd80f8",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-RussianSpaceControl",
+   "engine": "kittentts",
+   "name": "Russian Space Control",
+   "languages": [
+    "ru"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/187_space_control_ru.wav",
+    "sha256": "342fba8ed84d6beb90df3ad6a9520b90e97c734011cbaa3bc012d24dfae65706",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-RussianTaxiDriver",
+   "engine": "kittentts",
+   "name": "Russian Taxi Driver",
+   "languages": [
+    "ru"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/189_taxi_driver_ru.wav",
+    "sha256": "42286f201a58b8f8b44123500a484fb832ecb6d55e29eedf9f99469abb141556",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Sable",
+   "engine": "kittentts",
+   "name": "Sable",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/79_hushed_conspirator_female.wav",
+    "sha256": "ccaab0b6cc37bf11b84ed3675b395ec691334f812ed960824f3e8c594886ea6c",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Saoirse",
+   "engine": "kittentts",
+   "name": "Saoirse",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/joyful_irish_female.wav",
+    "sha256": "c33d69ea04633aec81004f1eaa593fd5e2efca35ebe4f6133a915b0e5859347e",
+    "bytes": 387150
+   }
+  },
+  {
+   "id": "kittentts-SarcasticCoworker",
+   "engine": "kittentts",
+   "name": "Sarcastic Coworker",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/020_sarcastic_coworker.wav",
+    "sha256": "88fa07cd65a83dbc691708d0f02f7bb4729b9105a86ead14deb7430fe6d6f36c",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Serena",
+   "engine": "kittentts",
+   "name": "Serena",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/48_gentle_yoga_instructor_female.wav",
+    "sha256": "e07840cf43dbce4c0b0bcafa758a96a5850ee05faae22f2fe00971b2167950a3",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Spanish",
+   "engine": "kittentts",
+   "name": "Spanish",
+   "languages": [
+    "es"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/es_spanish.wav",
+    "sha256": "d5636cdc48612db21700a411ecbd3d24dd11370906c5e914cabd202451d7d06c",
+    "bytes": 462030
+   }
+  },
+  {
+   "id": "kittentts-SpanishAbuela",
+   "engine": "kittentts",
+   "name": "Spanish Abuela",
+   "languages": [
+    "es"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/157_abuela_es.wav",
+    "sha256": "9a46d4be37c03163345bc34230157ab45f41c9a53f32005c6582ec71353d47fb",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-SpanishBreakupSad",
+   "engine": "kittentts",
+   "name": "Spanish Breakup Sad",
+   "languages": [
+    "es"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/161_breakup_sad_es.wav",
+    "sha256": "44b78c4b929d6ba8007d736efbddaf05f86e062dd4f20a3f68baac42f18622ce",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-SpanishNews",
+   "engine": "kittentts",
+   "name": "Spanish News",
+   "languages": [
+    "es"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/156_news_es.wav",
+    "sha256": "a58bd4868662a75b0a26275f9604a2d7d5538d0d7124fa2acc46a5863da861ef",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-SpanishTango",
+   "engine": "kittentts",
+   "name": "Spanish Tango",
+   "languages": [
+    "es"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/158_tango_es.wav",
+    "sha256": "86af954dcd20ef60eca48bf3607952abbba91c72fefa0e15ec7b1a963c2cb49d",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-TurkishFisherman",
+   "engine": "kittentts",
+   "name": "Turkish Fisherman",
+   "languages": [
+    "tr"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/222_fisherman_tr.wav",
+    "sha256": "c3f51e27b1f0e32a526a40f8050ebcbf7c66ac2d7f7ac9a25b1c1a3d53f7de57",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-TurkishGrandmaCooking",
+   "engine": "kittentts",
+   "name": "Turkish Grandma Cooking",
+   "languages": [
+    "tr"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/225_grandma_cooking_tr.wav",
+    "sha256": "033222fd1be5d9c1ee567b0c0e4fba0059489182b345750230241419e36e933e",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-TurkishNewsAnchor",
+   "engine": "kittentts",
+   "name": "Turkish News Anchor",
+   "languages": [
+    "tr"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/224_news_anchor_tr.wav",
+    "sha256": "c6e11d365f58f0fc23571b28dca908d0b48104ff18deee986d4fc30358eb4c3c",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Victor",
+   "engine": "kittentts",
+   "name": "Victor",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/controlled_fury_older_male.wav",
+    "sha256": "6988ac18519726eb60796cb719c5a1135e5bc34bd4b2249a6f6f753940546ad2",
+    "bytes": 591054
+   }
+  },
+  {
+   "id": "kittentts-Victoria",
+   "engine": "kittentts",
+   "name": "Victoria",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/80_regal_narrator_female.wav",
+    "sha256": "bdc5f332bcd91121c7c3ce94a45b72450a450c1052002673d1cc9f395aedcac9",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Vincent",
+   "engine": "kittentts",
+   "name": "Vincent",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/73_hushed_museum_guide_male.wav",
+    "sha256": "4164c58d5df6df371bb16f1cd1ba9cd35e10ba7231505a8e8b4036f9f3182d7a",
+    "bytes": 531116
+   }
+  },
+  {
+   "id": "kittentts-Walter",
+   "engine": "kittentts",
+   "name": "Walter",
+   "languages": [
+    "en"
+   ],
+   "gender": "male",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/21_warm_grandfather_male.wav",
+    "sha256": "1ca52bc6f1ab55ec4c3d492321753ee76b342402e77420e780722390c0cc8428",
+    "bytes": 529964
+   }
+  },
+  {
+   "id": "kittentts-WeatherPresenterCheerful",
+   "engine": "kittentts",
+   "name": "Weather Presenter Cheerful",
+   "languages": [
+    "en"
+   ],
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/005_weather_presenter_cheerful.wav",
+    "sha256": "59829b4a9b34dba0f4ed87cfcf357afca90e2021e59424d720581aad5a54b79b",
+    "bytes": 486044
+   }
+  },
+  {
+   "id": "kittentts-Willow",
+   "engine": "kittentts",
+   "name": "Willow",
+   "languages": [
+    "en"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/KittenML/kitten-tts-2",
+    "attribution": "KittenTTS 2 by KittenML"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "preview": {
+    "url": "https://huggingface.co/KittenML/kitten-tts-2/resolve/c93cb7c271baa51d9ae8204d5277988906f235a2/voices/hushed_young_female.wav",
+    "sha256": "30d6b27692b2bf45192e3ccb45406c6d4e6fb040144632779e40d87a1b4dfe44",
+    "bytes": 862350
+   }
+  }
+ ]
+}

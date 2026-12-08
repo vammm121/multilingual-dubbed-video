@@ -341,6 +341,7 @@ export function voiceEngineOfId(voiceId: string | undefined | null): VoiceEngine
   if (voiceId.startsWith('zerotts-')) return 'zerotts';
   if (voiceId.startsWith('kokoro-')) return 'kokoro';
   if (voiceId.startsWith('supertonic-')) return 'supertonic';
+  if (voiceId.startsWith('kittentts-')) return 'kittentts';
   if (voiceId.startsWith('voxcpm-')) return 'voxcpm';
   if (voiceId.startsWith('openai-')) return 'openai';
   return 'piper';

@@ -27,7 +27,7 @@ import {
 import { isHeavyEngineFamily } from '../engines/engineManager.js';
 import { POINTS_PER_CLOUD_RUN, POINTS_PER_LOCAL_RUN } from '../system/capacity.js';
 import type { ProviderRegistry } from '../providers/registry.js';
-import { VOICE_FROM_VIDEO_ENGINE, voiceFromVideoPending } from '../voices/voiceFromVideo.js';
+import { voiceFromVideoEngine, voiceFromVideoPending } from '../voices/voiceFromVideo.js';
 
 /** What a run will demand of this machine. */
 export interface RunWorkload {
@@ -118,7 +118,7 @@ export function classifyWorkload(
   // and measured in the translation step, and speaks the dub: the cloning
   // engine is the run's voice engine, and the translation step uses it.
   const voicePending = willRun(PHASE_STEP.translation) && voiceFromVideoPending({ settings });
-  const ttsProviderId = voicePending ? VOICE_ENGINE_PROVIDER[VOICE_FROM_VIDEO_ENGINE] : settings.ttsProviderId;
+  const ttsProviderId = voicePending ? VOICE_ENGINE_PROVIDER[voiceFromVideoEngine(settings)] : settings.ttsProviderId;
   const providers: Traits[] = [];
   if (willRun(PHASE_STEP.stt)) providers.push(registry.getStt(settings.sttProviderId));
   if (willRun(PHASE_STEP.translation)) providers.push(registry.getTranslation(settings.translationProviderId));

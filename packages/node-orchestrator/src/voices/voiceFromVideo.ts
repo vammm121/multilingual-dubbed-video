@@ -15,23 +15,52 @@
  * (sourceVoices.analyzeProjectSource: the clearest 8-15 s of speech, its
  * music separated when separation is installed), under the source-video
  * declaration the user accepted in New project, and stays in the project.
- * One voice for the whole video.
+ * One voice for the whole video. It is made by the cloning engine that speaks
+ * the dub language (voiceFromVideoEngine): VieNeu-TTS 3.8 for Vietnamese,
+ * KittenTTS 2 for English, Japanese, Korean and its other languages.
  */
 import {
   AppErrorException,
   isVoiceProfileId,
   VOICE_ENGINE_PROVIDER,
+  VOICE_FROM_VIDEO_ENGINES,
   type Project,
+  type ProjectSettings,
   type VoiceFromVideo,
+  type VoiceFromVideoEngine,
   type VoiceProfile,
 } from '@videodubber/shared';
 import { acceptConsent, type ConsentLocale } from './consent.js';
 import type { VoiceProfileService } from './profileService.js';
 import { analyzeProjectSource, type SourceVoiceDeps } from './sourceVoices.js';
-import { voiceEngineInfo } from './voiceCatalog.js';
+import { baseLanguage, voiceEngineInfo } from './voiceCatalog.js';
 
-/** The engine that makes it (VieNeu-TTS 3.8: the one that clones). */
+/**
+ * The default engine that makes it (VieNeu-TTS 3.8, Vietnamese), for a
+ * project whose dub language no cloning engine speaks.
+ */
 export const VOICE_FROM_VIDEO_ENGINE = 'vieneu' as const;
+
+function isVoiceFromVideoEngine(engine: unknown): engine is VoiceFromVideoEngine {
+  return typeof engine === 'string' && (VOICE_FROM_VIDEO_ENGINES as readonly string[]).includes(engine);
+}
+
+/** True when the cloning engine speaks the dub language. */
+export function voiceFromVideoEngineSpeaks(engine: VoiceFromVideoEngine, language: string): boolean {
+  return voiceEngineInfo(engine)?.languages.includes(baseLanguage(language)) ?? false;
+}
+
+/**
+ * The engine that makes (and speaks) the voice of the person in the video:
+ * the one chosen in New project; else (projects made before KittenTTS) the
+ * first that speaks the dub language — VieNeu-TTS 3.8 for Vietnamese,
+ * KittenTTS 2 for English, Japanese, Korean… — and VieNeu when none does.
+ */
+export function voiceFromVideoEngine(settings: Pick<ProjectSettings, 'voiceFromVideo' | 'targetLanguage'>): VoiceFromVideoEngine {
+  const chosen = settings.voiceFromVideo?.engine;
+  if (isVoiceFromVideoEngine(chosen)) return chosen;
+  return VOICE_FROM_VIDEO_ENGINES.find((e) => voiceFromVideoEngineSpeaks(e, settings.targetLanguage ?? '')) ?? VOICE_FROM_VIDEO_ENGINE;
+}
 
 /** The voice's name in the project, in the language the declaration was shown in. */
 export const VOICE_FROM_VIDEO_NAME: Readonly<Record<ConsentLocale, string>> = {
@@ -50,6 +79,7 @@ export function sanitizeVoiceFromVideo(raw: unknown, now = new Date()): VoiceFro
   if (raw === undefined || raw === null || raw === false) return undefined;
   const r = (typeof raw === 'object' ? raw : {}) as Partial<VoiceFromVideo>;
   const locale: ConsentLocale = r.locale === 'en' ? 'en' : 'vi';
+  const engine = isVoiceFromVideoEngine(r.engine) ? r.engine : undefined;
   if (r.consent?.relation !== 'source-video') {
     throw new AppErrorException('VOICE_CONSENT_REQUIRED', 'Confirm that you may use the voices in this video.');
   }
@@ -58,7 +88,7 @@ export function sanitizeVoiceFromVideo(raw: unknown, now = new Date()): VoiceFro
     'project',
     now,
   );
-  return { consent, locale };
+  return { consent, locale, ...(engine ? { engine } : {}) };
 }
 
 /**
@@ -75,11 +105,13 @@ export function voiceFromVideoPending(project: Pick<Project, 'settings'>): boole
 /**
  * The project's own voice of its whole track, when it has one: made by an
  * earlier run that stopped before the project took it, or by the user in the
- * editor. Used rather than made again.
+ * editor. Used rather than made again — only when made by `engine` (when
+ * given): a VieNeu voice cannot speak a Japanese dub.
  */
-export function wholeTrackVoice(profiles: readonly VoiceProfile[], projectId: string): VoiceProfile | undefined {
+export function wholeTrackVoice(profiles: readonly VoiceProfile[], projectId: string, engine?: VoiceFromVideoEngine): VoiceProfile | undefined {
   return profiles.find(
     (p) =>
+      (!engine || p.engine === engine) &&
       p.scope.kind === 'project' &&
       p.scope.projectId === projectId &&
       !p.scope.speakerId &&
@@ -105,9 +137,17 @@ export interface VoiceFromVideoDeps {
 export async function makeVoiceFromVideo(deps: VoiceFromVideoDeps, project: Project, signal?: AbortSignal): Promise<VoiceProfile> {
   const vfv = project.settings.voiceFromVideo;
   if (!vfv) throw new AppErrorException('VOICE_CONSENT_REQUIRED', 'This project does not use the voice from its video.');
-  const made = wholeTrackVoice(await deps.list(project.id), project.id);
+  const engine = voiceFromVideoEngine(project.settings);
+  const info = voiceEngineInfo(engine)!;
+  if (project.settings.targetLanguage && !voiceFromVideoEngineSpeaks(engine, project.settings.targetLanguage)) {
+    throw new AppErrorException(
+      'VOICE_ENGINE_CANNOT_CLONE',
+      `The voice engine "${engine}" does not speak the dub language "${project.settings.targetLanguage}" (it speaks ${info.languages.join(', ')}).`,
+    );
+  }
+  const made = wholeTrackVoice(await deps.list(project.id), project.id, engine);
   if (made) return made;
-  const policy = voiceEngineInfo(VOICE_FROM_VIDEO_ENGINE)!.reference!;
+  const policy = info.reference!;
   const analysis = await analyzeProjectSource(deps.source, project.id, policy, {}, signal);
   if (analysis.checks.warnings.includes('too-short')) {
     throw new AppErrorException(
@@ -120,7 +160,7 @@ export async function makeVoiceFromVideo(deps: VoiceFromVideoDeps, project: Proj
       analysisId: analysis.analysisId,
       window: analysis.window,
       name: VOICE_FROM_VIDEO_NAME[vfv.locale],
-      engine: VOICE_FROM_VIDEO_ENGINE,
+      engine,
       projectId: project.id,
       consent: { relation: 'source-video', statementVersion: vfv.consent.statementVersion, locale: vfv.locale, accepted: true },
       keepRecording: true,

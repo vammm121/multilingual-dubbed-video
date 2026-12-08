@@ -327,6 +327,7 @@
   <vd-voice-clone-dialog
     mode="project"
     [projectId]="store.projectId()"
+    [targetLanguage]="store.settings()?.targetLanguage"
     [segmentIds]="ids"
     (created)="onVoiceMade($event, ids)"
     (closed)="voiceDialogLines.set(null)"

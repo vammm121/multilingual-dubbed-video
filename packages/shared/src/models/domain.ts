@@ -186,6 +186,12 @@ export interface SubtitleStyle {
   coverHeightPercent?: number;
 }
 
+/** The cloning engines that can make the voice of the person in the video. */
+export type VoiceFromVideoEngine = 'vieneu' | 'kittentts';
+
+/** {@link VoiceFromVideoEngine}, in the order they are preferred for a dub language. */
+export const VOICE_FROM_VIDEO_ENGINES: readonly VoiceFromVideoEngine[] = ['vieneu', 'kittentts'];
+
 /** {@link ProjectSettings.voiceFromVideo}. */
 export interface VoiceFromVideo {
   /**
@@ -196,6 +202,13 @@ export interface VoiceFromVideo {
   consent: VoiceConsent;
   /** The language the declaration was shown in. */
   locale: 'vi' | 'en';
+  /**
+   * The cloning engine that makes the voice, chosen in New project for the
+   * dub's language: VieNeu-TTS 3.8 for Vietnamese, KittenTTS 2 for the
+   * languages it speaks (English, Japanese, Korean…). Absent (projects made
+   * before KittenTTS): picked from the dub language, VieNeu first.
+   */
+  engine?: VoiceFromVideoEngine;
   /**
    * Set by the pipeline once the voice is made: a run after that (a resume, a
    * re-dub) never makes a second one, even when the project voice was changed

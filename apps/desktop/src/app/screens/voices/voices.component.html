@@ -75,7 +75,7 @@
               [attr.aria-label]="(playingProfile() === p.id ? 'voices.stop' : 'voices.play') | translate: { name: p.name }"
               (click)="toggleProfilePreview(p)"
             >
-              {{ playingProfile() === p.id ? '■' : '▶' }}
+              {{ speaking() === p.id ? '…' : playingProfile() === p.id ? '■' : '▶' }}
             </button>
             <div class="who">
               <div class="name-line">

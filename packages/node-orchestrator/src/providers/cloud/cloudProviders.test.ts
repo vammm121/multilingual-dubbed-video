@@ -2,8 +2,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { AppErrorException } from '@videodubber/shared';
 import { CredentialsStore } from '../../credentials/credentialsStore.js';
-import { extractJsonObject } from './cloudHttp.js';
+import { extractJsonObject, parseOpenAiSseCompletion } from './cloudHttp.js';
 import {
   LlmTranslationProvider,
   buildTranslationPrompt,
@@ -30,6 +31,18 @@ describe('extractJsonObject', () => {
   });
   it('returns undefined for garbage', () => {
     expect(extractJsonObject('no json here')).toBeUndefined();
+  });
+
+  it('reassembles OpenAI SSE streaming chunks while ignoring reasoning_content', () => {
+    const sse = [
+      'data: {"choices":[{"delta":{"role":"assistant","reasoning_content":"thinking..."}}]}',
+      '',
+      'data: {"choices":[{"delta":{"content":"{\\"segments\\":"}}]}',
+      'data: {"choices":[{"delta":{"content":"[{\\"id\\":\\"seg_0001\\",\\"text\\":\\"Xin chào\\"}]}"}}]}',
+      'data: [DONE]',
+    ].join('\n');
+    const out = parseOpenAiSseCompletion(sse);
+    expect(out.choices[0]?.message.content).toBe('{"segments":[{"id":"seg_0001","text":"Xin chào"}]}');
   });
 });
 
@@ -236,6 +249,60 @@ describe('LlmTranslationProvider', () => {
     expect(result.analysis).toEqual({ synopsis: 'a lesson', pronounGuide: 'thầy/em' });
     // The generated sheet flows into the translation prompts that follow.
     expect(prompts[1]).toContain('a lesson');
+  });
+
+  it('translates via a custom OpenAI-compatible endpoint without an API key and retries without response_format on HTTP 400', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'vd-custom-llm-'));
+    try {
+      const customStore = new CredentialsStore(dir);
+      await customStore.save({
+        service: 'custom',
+        baseUrl: 'http://127.0.0.1:1234/v1',
+        model: 'deepseek-chat',
+      });
+      const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = [];
+      const provider = new LlmTranslationProvider('custom', customStore, 5000, async (url, headers, body) => {
+        calls.push({ url, headers, body: body as Record<string, unknown> });
+        if (calls.length === 1) {
+          throw new AppErrorException('CLOUD_REQUEST_FAILED', 'Custom endpoint request failed (HTTP 400).', {
+            cause: 'response_format json_object is not supported by this model',
+          });
+        }
+        return {
+          choices: [{ message: { content: '```json\n{"segments":[{"id":"seg_0001","text":"Xin chào."}]}\n```' } }],
+        } as never;
+      });
+
+      const result = await provider.translateSegments({
+        sourceLanguage: 'en',
+        targetLanguage: 'vi',
+        segments: [{ id: 'seg_0001', sourceText: 'Hello.', startMs: 0, endMs: 1000 }],
+      });
+
+      expect(result.segments).toEqual([{ id: 'seg_0001', translatedText: 'Xin chào.' }]);
+      expect(calls).toHaveLength(2);
+      expect(calls[0]!.url).toBe('http://127.0.0.1:1234/v1/chat/completions');
+      expect(calls[0]!.headers).toEqual({});
+      expect(calls[0]!.body.model).toBe('deepseek-chat');
+      expect(calls[0]!.body).toHaveProperty('response_format');
+      expect(calls[1]!.body).not.toHaveProperty('response_format');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('throws CLOUD_CREDENTIALS_MISSING for custom endpoint when baseUrl or model is missing', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'vd-custom-missing-'));
+    try {
+      const customStore = new CredentialsStore(dir);
+      await customStore.save({ service: 'custom', baseUrl: 'https://openrouter.ai/api/v1' });
+      const provider = new LlmTranslationProvider('custom', customStore, 5000, async () => ({}) as never);
+      await expect(
+        provider.translateSegments({ sourceLanguage: 'en', targetLanguage: 'vi', segments: [] }),
+      ).rejects.toMatchObject({ appError: { code: 'CLOUD_CREDENTIALS_MISSING' } });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 

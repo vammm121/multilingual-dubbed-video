@@ -23,7 +23,13 @@ import {
   TRANSCRIPT_WINDOW_MIN_MS,
 } from './sourceVoices.js';
 import { makeSpeakerVoices } from './speakerVoices.js';
-import { makeVoiceFromVideo, sanitizeVoiceFromVideo, voiceFromVideoPending, voiceFromVideoProvider } from './voiceFromVideo.js';
+import {
+  makeVoiceFromVideo,
+  sanitizeVoiceFromVideo,
+  voiceFromVideoEngine,
+  voiceFromVideoPending,
+  voiceFromVideoProvider,
+} from './voiceFromVideo.js';
 import type { Project } from '@videodubber/shared';
 
 const PROJECT = `proj_${'d'.repeat(32)}`;
@@ -352,22 +358,29 @@ describe('voices from a project video', () => {
     });
 
     describe('the voice of the person in the video, inside a dub (voiceFromVideo.ts)', () => {
-      const settings = (consent = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, locale: 'vi' })!) =>
-        ({ id: PROJECT, settings: { sourceLanguage: 'en', voiceFromVideo: consent } }) as unknown as Project;
+      const settings = (
+        consent = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, locale: 'vi' })!,
+        targetLanguage = 'vi-VN',
+      ) => ({ id: PROJECT, settings: { sourceLanguage: 'en', targetLanguage, voiceFromVideo: consent } }) as unknown as Project;
 
       function service(laneJob: ReturnType<typeof vi.fn>) {
         const store = new VoiceProfileStore(path.join(tmp, 'config'), path.join(tmp, 'projects'));
         const registry = new ProviderRegistry();
-        registry.registerTts({
-          id: 'vieneu-tts',
-          displayName: 'VieNeu',
-          isLocal: true,
-          enroll: async (_r: string, out: string) => {
-            await fsp.writeFile(out, 'npz');
-            return { fingerprint: 'c'.repeat(64), engineVersion: '3.8.4' };
-          },
-          synthesizeSegments: async () => ({ segments: [] }),
-        } as never);
+        for (const [id, engineVersion] of [
+          ['vieneu-tts', '3.8.4'],
+          ['kittentts', '2.0.0'],
+        ] as const) {
+          registry.registerTts({
+            id,
+            displayName: id,
+            isLocal: true,
+            enroll: async (_r: string, out: string) => {
+              await fsp.writeFile(out, 'npz');
+              return { fingerprint: 'c'.repeat(64), engineVersion };
+            },
+            synthesizeSegments: async () => ({ segments: [] }),
+          } as never);
+        }
         return {
           store,
           service: new VoiceProfileService({ store, prep, registry: () => registry, projectExists: async () => true, laneJob: laneJob as never }),
@@ -394,6 +407,38 @@ describe('voices from a project video', () => {
         const again = await makeVoiceFromVideo(deps, settings());
         expect(again.id).toBe(made.id);
         expect((await store.list(PROJECT)).filter((p) => p.scope.kind === 'project')).toHaveLength(1);
+      });
+
+      it('makes the voice with KittenTTS 2 for a dub language it speaks, never taking a VieNeu voice for it', async () => {
+        const { store, service: svc } = service(vi.fn());
+        const deps = { source: deps0(), service: svc, list: (id: string) => store.list(id) };
+        const vieneuVoice = await makeVoiceFromVideo(deps, settings());
+        const kitten = sanitizeVoiceFromVideo({
+          consent: { relation: 'source-video', statementVersion: CONSENT_VERSION },
+          locale: 'en',
+          engine: 'kittentts',
+        })!;
+        const made = await makeVoiceFromVideo(deps, settings(kitten, 'ja-JP'));
+        expect(made.id).not.toBe(vieneuVoice.id);
+        expect(made).toMatchObject({ name: 'Voice from the video', engine: 'kittentts', referenceLanguage: 'en' });
+        expect(voiceFromVideoProvider(made)).toBe('kittentts');
+        // A Vietnamese dub cannot be spoken by KittenTTS 2: refused, with the reason.
+        await expect(makeVoiceFromVideo(deps, settings(kitten, 'vi-VN'))).rejects.toMatchObject({
+          appError: { code: 'VOICE_ENGINE_CANNOT_CLONE' },
+        });
+      });
+
+      it('picks the engine chosen in New project, else the first that speaks the dub language', () => {
+        const consent = settings().settings.voiceFromVideo!;
+        expect(voiceFromVideoEngine({ targetLanguage: 'vi-VN', voiceFromVideo: consent })).toBe('vieneu');
+        expect(voiceFromVideoEngine({ targetLanguage: 'ko-KR', voiceFromVideo: consent })).toBe('kittentts');
+        expect(voiceFromVideoEngine({ targetLanguage: 'en', voiceFromVideo: consent })).toBe('kittentts');
+        expect(voiceFromVideoEngine({ targetLanguage: 'th', voiceFromVideo: consent })).toBe('vieneu');
+        expect(voiceFromVideoEngine({ targetLanguage: 'vi', voiceFromVideo: { ...consent, engine: 'kittentts' } })).toBe('kittentts');
+        const kept = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, engine: 'kittentts' });
+        expect(kept?.engine).toBe('kittentts');
+        const dropped = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, engine: 'kokoro' });
+        expect(dropped).not.toHaveProperty('engine');
       });
 
       it('refuses a video with too little clear speech', async () => {

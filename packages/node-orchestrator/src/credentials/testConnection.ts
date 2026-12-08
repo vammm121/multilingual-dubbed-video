@@ -51,6 +51,11 @@ function testRequest(service: CloudServiceId, apiKey: string, baseUrl?: string):
         url: `${(baseUrl ?? 'https://api.assemblyai.com').replace(/\/$/, '')}/v2/transcript?limit=1`,
         headers: { Authorization: apiKey },
       };
+    case 'custom':
+      return {
+        url: `${(baseUrl ?? '').replace(/\/$/, '')}/models`,
+        headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
+      };
   }
 }
 
@@ -71,6 +76,9 @@ export async function testCloudCredential(
   const cred = await store.get(service);
   if (service === 'anthropic' && cred.via === 'mother-claude') {
     return testMotherClaude(cred, deps);
+  }
+  if (service === 'custom') {
+    return testCustomEndpoint(cred, deps);
   }
   if (!cred.apiKey) {
     return { service, ok: false, detail: `No API key configured for ${label}.` };
@@ -93,6 +101,98 @@ export async function testCloudCredential(
     };
   } catch (err) {
     return { service, ok: false, detail: `Could not reach ${label}: ${String(err).slice(0, 200)}` };
+  }
+}
+
+/**
+ * Test a custom OpenAI-compatible endpoint:
+ *   1. Try `GET <baseUrl>/models` (no tokens) and return discovered model IDs.
+ *   2. If the gateway does not expose `/models` (404/405) and a model is set,
+ *      fall back to a tiny `/chat/completions` ping so the user still gets a
+ *      meaningful pass/fail verdict.
+ */
+async function testCustomEndpoint(
+  cred: EffectiveCredential,
+  deps: CredentialTestDeps,
+): Promise<CredentialTestResult> {
+  const fetchFn = deps.fetchImpl ?? fetch;
+  const baseUrl = cred.baseUrl?.replace(/\/+$/, '');
+  if (!baseUrl) {
+    return { service: 'custom', ok: false, detail: 'No Base URL configured for Custom endpoint.' };
+  }
+  const headers: Record<string, string> = {};
+  if (cred.apiKey) headers.Authorization = `Bearer ${cred.apiKey}`;
+
+  try {
+    const res = await fetchFn(`${baseUrl}/models`, {
+      headers,
+      signal: AbortSignal.timeout(TEST_TIMEOUT_MS),
+    });
+    if (res.ok) {
+      const json = (await res.json().catch(() => ({}))) as { data?: { id?: unknown }[] };
+      const models = Array.isArray(json.data)
+        ? json.data
+            .map((m) => (typeof m?.id === 'string' ? m.id.trim() : ''))
+            .filter((id) => id.length > 0)
+            .sort((a, b) => a.localeCompare(b))
+            .slice(0, 200)
+        : [];
+      return {
+        service: 'custom',
+        ok: true,
+        detail:
+          models.length > 0
+            ? `Custom endpoint reachable (${models.length} models listed).`
+            : 'Custom endpoint reachable.',
+        ...(models.length > 0 ? { models } : {}),
+      };
+    }
+
+    if ((res.status === 404 || res.status === 405) && cred.model) {
+      const chatRes = await fetchFn(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({
+          model: cred.model,
+          messages: [{ role: 'user', content: 'ok' }],
+          max_tokens: 8,
+        }),
+        signal: AbortSignal.timeout(TEST_TIMEOUT_MS),
+      });
+      if (chatRes.ok) {
+        return {
+          service: 'custom',
+          ok: true,
+          detail: `Custom endpoint answered (${cred.model}).`,
+          model: cred.model,
+        };
+      }
+      const chatBody = await chatRes.text().catch(() => '');
+      return {
+        service: 'custom',
+        ok: false,
+        detail:
+          chatRes.status === 401 || chatRes.status === 403
+            ? `Custom endpoint rejected the API key (HTTP ${chatRes.status}).`
+            : `Custom endpoint responded HTTP ${chatRes.status}: ${chatBody.slice(0, 200)}`,
+      };
+    }
+
+    const body = await res.text().catch(() => '');
+    return {
+      service: 'custom',
+      ok: false,
+      detail:
+        res.status === 401 || res.status === 403
+          ? `Custom endpoint rejected the API key (HTTP ${res.status}).`
+          : `Custom endpoint responded HTTP ${res.status}: ${body.slice(0, 200)}`,
+    };
+  } catch (err) {
+    return {
+      service: 'custom',
+      ok: false,
+      detail: `Could not reach Custom endpoint: ${String(err).slice(0, 200)}`,
+    };
   }
 }
 

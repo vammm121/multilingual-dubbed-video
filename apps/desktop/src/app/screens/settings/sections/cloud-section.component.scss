@@ -98,3 +98,39 @@ input[type='password']:focus-visible {
 .mc-advanced > summary {
   margin-bottom: var(--vd-sp-2);
 }
+
+.model-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vd-sp-2);
+}
+.model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--vd-border-strong);
+  border-radius: 999px;
+  background: var(--vd-surface-2);
+  font-size: 0.85rem;
+}
+.model-chip-active {
+  border-color: var(--vd-primary);
+  background: color-mix(in srgb, var(--vd-primary) 12%, var(--vd-surface));
+}
+.model-chip-select,
+.model-chip-remove {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0 0.15rem;
+}
+.model-chip-remove {
+  opacity: 0.7;
+  font-weight: 600;
+}
+.model-chip-remove:hover {
+  opacity: 1;
+}

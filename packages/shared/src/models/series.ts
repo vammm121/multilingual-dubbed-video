@@ -71,6 +71,7 @@ export const SERIES_AI_ALIASES: Readonly<Record<string, string>> = {
   claude: 'anthropic-translate',
   openai: 'openai-translate',
   gemini: 'gemini-translate',
+  custom: 'custom-translate',
 };
 
 /** The built-in Gemma chat model on this computer: the series' AI unless one is chosen. */

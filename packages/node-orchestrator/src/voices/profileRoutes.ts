@@ -11,7 +11,7 @@
  *   PATCH  /voice-profiles/:id                  { name?, note? }
  *   DELETE /voice-profiles/:id                  the voice, its recording and consent record
  *   GET    /voice-profiles/:id/audio/:kind      reference | preview
- *   POST   /voice-profiles/:id/preview          { text? } speak a sentence in the voice
+ *   POST   /voice-profiles/:id/preview          { text?, language? } speak a sentence in the voice
  *   GET    /voice-profiles/:id/export           a .vdvoice file (?recording=1 includes it)
  *   POST   /voice-profiles/:id/export           { dir, includeRecording? } -> { path }
  *   POST   /voice-profiles/import               { bundle, consent } -> a new library voice
@@ -320,10 +320,10 @@ export function registerProfileRoutes(app: FastifyInstance, deps: ProfileRoutesD
 
   app.post(
     '/voice-profiles/:id/preview',
-    async (req: FastifyRequest<{ Params: { id: string }; Body: { text?: string } }>, reply) => {
+    async (req: FastifyRequest<{ Params: { id: string }; Body: { text?: string; language?: string } }>, reply) => {
       try {
         const profile = await store.require(req.params.id);
-        await service.renderPreview(profile, req.body?.text);
+        await service.renderPreview(profile, req.body?.text, undefined, undefined, req.body?.language);
         return { ok: true };
       } catch (err) {
         return sendError(reply, err);

@@ -262,6 +262,13 @@ export const SETTINGS_OPTIONS: readonly SettingsOptionDef[] = [
     hintKey: 'svc.gemini-hint',
     keywords: 'gemini google api key khoa',
   },
+  {
+    anchor: 'key-custom',
+    section: 'cloud',
+    titleKey: 'settings.cloud.custom',
+    hintKey: 'settings.cloud.custom-uses',
+    keywords: 'custom endpoint openai compatible base url model openrouter deepseek groq lm studio vllm dich thuat translation',
+  },
 
   // ---- Claude
   {

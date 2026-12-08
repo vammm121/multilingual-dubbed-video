@@ -2,7 +2,7 @@ import type { DiagnosticsSummaryView } from '../../shared/diagnostics/diagnostic
 import { Injectable, signal } from '@angular/core';
 
 import { environment } from '../environment';
-import type { JoinCheck, JoinProjectRequest, JoinProjectResult, JoinStatus, RenderQuality } from '@videodubber/shared';
+import type { JoinCheck, JoinProjectRequest, JoinProjectResult, JoinStatus, RenderQuality, VoiceEngineId } from '@videodubber/shared';
 import type { CastProposalView, SongsView } from './cast-songs.types';
 import { withInitiator } from './initiator';
 import type { ActivityAgentSession, ActivityEntry, EditHistoryEntry, EditHistorySummary, UndoEditResult } from '../activity/activity-models';
@@ -668,7 +668,7 @@ export class IpcService {
     return json as { uploadId: string };
   }
 
-  analyzeVoiceReference(body: { uploadId?: string; path?: string; sourceName?: string }): Promise<VoiceReferenceAnalysis> {
+  analyzeVoiceReference(body: { uploadId?: string; path?: string; sourceName?: string; engine?: VoiceEngineId }): Promise<VoiceReferenceAnalysis> {
     return this.http('POST', '/voice-profiles/analyze', { engine: 'vieneu', ...body });
   }
 
@@ -676,9 +676,9 @@ export class IpcService {
    * POST /projects/:id/voices/analyze — the project's own speech as a reference:
    * the whole track, or the chosen lines joined (one speaker of several).
    */
-  analyzeProjectVoice(projectId: string, selection: { segmentIds?: readonly string[]; speakerId?: string } = {}): Promise<VoiceReferenceAnalysis> {
+  analyzeProjectVoice(projectId: string, selection: { segmentIds?: readonly string[]; speakerId?: string; engine?: VoiceEngineId } = {}): Promise<VoiceReferenceAnalysis> {
     return this.http('POST', `/projects/${encodeURIComponent(projectId)}/voices/analyze`, {
-      engine: 'vieneu',
+      engine: selection.engine ?? 'vieneu',
       ...(selection.segmentIds?.length ? { segmentIds: [...selection.segmentIds] } : {}),
       ...(selection.speakerId ? { speakerId: selection.speakerId } : {}),
     });
@@ -771,8 +771,8 @@ export class IpcService {
     return this.http('POST', `/projects/${encodeURIComponent(projectId)}/voices/speakers`, { engine: 'vieneu', ...body });
   }
 
-  checkVoiceWindow(analysisId: string, window: TimeRange): Promise<{ window: TimeRange; checks: VoiceReferenceChecks }> {
-    return this.http('POST', `/voice-profiles/analysis/${encodeURIComponent(analysisId)}/check`, { window, engine: 'vieneu' });
+  checkVoiceWindow(analysisId: string, window: TimeRange, engine: VoiceEngineId = 'vieneu'): Promise<{ window: TimeRange; checks: VoiceReferenceChecks }> {
+    return this.http('POST', `/voice-profiles/analysis/${encodeURIComponent(analysisId)}/check`, { window, engine });
   }
 
   voiceAnalysisAudioUrl(analysisId: string): string {
@@ -783,6 +783,7 @@ export class IpcService {
     analysisId: string;
     window: TimeRange;
     name: string;
+    engine?: VoiceEngineId;
     note?: string;
     consent: { relation: string; statementVersion: string; locale: string; accepted: boolean };
     keepRecording: boolean;
@@ -825,8 +826,8 @@ export class IpcService {
   }
 
   /** Speak `text` (or the standard sentence) in a cloned voice; then play its preview. */
-  previewVoiceProfile(id: string, text?: string): Promise<{ ok: boolean }> {
-    return this.http('POST', `/voice-profiles/${encodeURIComponent(id)}/preview`, text ? { text } : {});
+  previewVoiceProfile(id: string, text?: string, language?: string): Promise<{ ok: boolean }> {
+    return this.http('POST', `/voice-profiles/${encodeURIComponent(id)}/preview`, { text, language });
   }
 
   // ------------------------------------------------------------------ //

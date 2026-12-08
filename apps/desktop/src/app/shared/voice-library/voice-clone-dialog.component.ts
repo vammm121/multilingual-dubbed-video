@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -15,7 +16,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { speakerNumber } from '@videodubber/shared';
+import { speakerNumber, type VoiceEngineId } from '@videodubber/shared';
 
 import { ActivityService, type ActivityTask } from '../../core/activity/activity.service';
 import { TranslatePipe, TranslateService } from '../../core/i18n';
@@ -33,13 +34,11 @@ import type {
 import { toAppError } from '../../core/state/project.store';
 import { ConfirmService } from '../confirm-dialog/confirm.service';
 import { ErrorBannerComponent } from '../error-banner/error-banner.component';
+import { baseLanguage } from './voice-filter';
+import { sampleSentence } from './voice-preview';
 import { VoiceRecorder } from './recorder';
 
 type Step = 'engine' | 'rights' | 'source' | 'check' | 'save' | 'done';
-
-/** The policy of the cloning engine (VieNeu 3.8): it uses up to 8 s of speech. */
-const MIN_MS = 3000;
-const MAX_MS = 8000;
 
 /** What Tab can land on inside the dialog. */
 const FOCUSABLE = 'a[href], button, input, select, textarea, audio[controls], [tabindex]:not([tabindex="-1"])';
@@ -90,6 +89,7 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   private readonly i18n = inject(TranslateService);
   private readonly activity = inject(ActivityService);
   private readonly confirm = inject(ConfirmService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
   /** What had focus when the dialog opened: it gets it back on close. */
@@ -108,6 +108,7 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   readonly segmentIds = input<readonly string[] | undefined>(undefined);
   /** Mode 'project': a detected speaker; the server picks their best lines. */
   readonly speakerId = input<string | undefined>(undefined);
+  readonly targetLanguage = input<string | undefined>(undefined);
   protected readonly speakerN = computed(() => {
     const id = this.speakerId();
     return id ? speakerNumber(id) : 0;
@@ -127,7 +128,14 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   protected readonly busy = signal<'' | 'upload' | 'analyze' | 'check' | 'create'>('');
 
   // engine
-  protected readonly engine = signal<VoiceEngineState | null>(null);
+  protected readonly engines = signal<VoiceEngineState[]>([]);
+  protected readonly engineId = signal<VoiceEngineId>('vieneu');
+  protected readonly engine = computed(() => this.engines().find((e) => e.id === this.engineId()));
+  protected readonly previewLanguage = signal('en');
+  protected readonly previewLanguages = computed(() => {
+    const names = new Intl.DisplayNames([this.i18n.locale()], { type: 'language' });
+    return (this.engine()?.languages ?? []).map((code) => ({ code, label: names.of(code) ?? code }));
+  });
   protected readonly enginePack = computed(() => {
     const packs = this.engine()?.packs ?? [];
     return packs.find((p) => p.available && p.fits) ?? packs.find((p) => p.available);
@@ -203,11 +211,13 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   protected readonly keepRecording = signal(true);
   protected readonly profile = signal<VoiceProfile | null>(null);
   protected readonly playingPreview = signal(false);
+  protected readonly generatingPreview = signal(false);
+  private previewVersion?: number;
 
   protected readonly windowLength = computed(() => this.window().endMs - this.window().startMs);
   protected readonly maxStart = computed(() => Math.max(0, (this.analysis()?.durationMs ?? 0) - this.windowLength()));
-  protected readonly maxLength = computed(() => Math.min(MAX_MS, this.analysis()?.durationMs ?? MAX_MS));
-  protected readonly minLength = MIN_MS;
+  protected readonly maxLength = computed(() => Math.min(this.engine()?.reference?.maxMs ?? 0, this.analysis()?.durationMs ?? 0));
+  protected readonly minLength = computed(() => Math.min(this.engine()?.reference?.minSpeechMs ?? 0, this.maxLength()));
   protected readonly refused = computed(() => this.checks()?.warnings.includes('too-short') ?? true);
   protected readonly bars = computed(() => {
     const peaks = this.analysis()?.peaks ?? [];
@@ -233,10 +243,13 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
         this.ipc.voiceEngines(),
         this.ipc.voiceConsent(this.i18n.locale()),
       ]);
-      this.engine.set(engines.find((e) => e.id === 'vieneu') ?? null);
+      this.setEngines(engines);
       this.consent.set(consent);
-      // Importing needs no engine yet (the voice data comes made); cloning does.
-      if (!this.engine()?.installed && this.mode() !== 'import') this.step.set('engine');
+      if (this.mode() !== 'import') {
+        const target = baseLanguage(this.targetLanguage() ?? '');
+        const matching = target && this.engines().find((e) => e.languages.includes(target));
+        this.selectEngine((matching || this.engines()[0])?.id ?? 'vieneu');
+      }
     } catch (err) {
       this.error.set(toAppError(err));
     }
@@ -329,6 +342,18 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
 
   // ---- engine ----------------------------------------------------------------
 
+  private setEngines(engines: VoiceEngineState[]): void {
+    this.engines.set(engines.filter((e) => e.cloning && e.reference && (e.id === 'vieneu' || e.id === 'kittentts')));
+  }
+
+  protected selectEngine(id: VoiceEngineId): void {
+    this.engineId.set(id);
+    const languages = this.engine()?.languages ?? [];
+    const target = baseLanguage(this.targetLanguage() ?? '');
+    this.previewLanguage.set(languages.includes(target) ? target : languages[0] ?? 'en');
+    this.step.set(this.engine()?.installed ? 'rights' : 'engine');
+  }
+
   /**
    * Start the install and leave it to the app: core/activity follows it from
    * here on (progress, failure, the top bar's list), so the dialog can be
@@ -340,7 +365,7 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
     this.error.set(null);
     this.activity.markStarting('engine', pack.id, pack.displayName);
     try {
-      await this.ipc.installLibraryVoice('vieneu38-hai-dang', pack.id);
+      await this.ipc.installEngine(pack.id);
     } catch (err) {
       this.activity.markFailed('engine', pack.id, toAppError(err));
     }
@@ -353,9 +378,8 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   /** The engine's state again, after an install ended; on to the declaration once it is in. */
   private async refreshEngine(): Promise<void> {
     try {
-      const engine = (await this.ipc.voiceEngines()).find((e) => e.id === 'vieneu') ?? null;
-      this.engine.set(engine);
-      if (engine?.installed && this.step() === 'engine') this.step.set('rights');
+      this.setEngines(await this.ipc.voiceEngines());
+      if (this.engine()?.installed && this.step() === 'engine') this.step.set('rights');
     } catch {
       /* the next install event, or opening the dialog again, looks again */
     }
@@ -386,7 +410,10 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
     try {
       const speakerId = this.speakerId();
       const segmentIds = this.segmentIds();
-      const analysis = await this.ipc.analyzeProjectVoice(projectId, speakerId ? { speakerId } : segmentIds ? { segmentIds } : {});
+      const analysis = await this.ipc.analyzeProjectVoice(projectId, {
+        engine: this.engineId(),
+        ...(speakerId ? { speakerId } : segmentIds ? { segmentIds } : {}),
+      });
       this.showAnalysis(analysis);
     } catch (err) {
       this.error.set(toAppError(err));
@@ -485,7 +512,7 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
     try {
       const { uploadId } = await this.ipc.uploadVoiceRecording(blob);
       this.busy.set('analyze');
-      const analysis = await this.ipc.analyzeVoiceReference({ uploadId, ...(sourceName ? { sourceName } : {}) });
+      const analysis = await this.ipc.analyzeVoiceReference({ engine: this.engineId(), uploadId, ...(sourceName ? { sourceName } : {}) });
       this.showAnalysis(analysis, sourceName);
     } catch (err) {
       this.error.set(toAppError(err));
@@ -523,13 +550,14 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
 
   protected setLength(ms: number): void {
     const total = this.analysis()?.durationMs ?? 0;
-    const len = Math.max(Math.min(MIN_MS, total), Math.min(Number(ms), this.maxLength()));
+    const len = Math.max(this.minLength(), Math.min(Number(ms), this.maxLength()));
     const start = Math.min(this.window().startMs, Math.max(0, total - len));
     this.window.set({ startMs: start, endMs: start + len });
     this.scheduleCheck();
   }
 
   private scheduleCheck(): void {
+    this.checks.set(null);
     if (this.checkTimer) clearTimeout(this.checkTimer);
     this.checkTimer = setTimeout(() => void this.recheck(), 250);
   }
@@ -537,10 +565,11 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   private async recheck(): Promise<void> {
     const a = this.analysis();
     if (!a) return;
+    const window = this.window();
     this.busy.set('check');
     try {
-      const res = await this.ipc.checkVoiceWindow(a.analysisId, this.window());
-      this.checks.set(res.checks);
+      const res = await this.ipc.checkVoiceWindow(a.analysisId, window, this.engineId());
+      if (this.analysis() === a && this.window() === window) this.checks.set(res.checks);
     } catch (err) {
       this.error.set(toAppError(err));
     } finally {
@@ -591,11 +620,12 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
         analysisId: a.analysisId,
         window: this.window(),
         name: this.name().trim(),
+        engine: this.engineId(),
         ...(this.note().trim() ? { note: this.note().trim() } : {}),
         ...(this.gender() ? { gender: this.gender() as 'male' | 'female' } : {}),
         consent: { relation: this.relation(), statementVersion: consent.version, locale: this.i18n.locale(), accepted: true },
         keepRecording: this.keepRecording(),
-        denoise: this.denoise(),
+        denoise: this.engineId() !== 'kittentts' && this.denoise(),
         ...(this.projectId() ? { projectId: this.projectId() } : {}),
         // A project-video voice: the server takes the source from the analysis.
         ...(this.mode() === 'project'
@@ -617,20 +647,40 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
     }
   }
 
-  protected togglePreview(): void {
+  protected async togglePreview(): Promise<void> {
     const p = this.profile();
-    if (!p) return;
+    if (!p || this.generatingPreview()) return;
     if (this.playingPreview()) {
       this.audio?.pause();
       this.playingPreview.set(false);
       return;
     }
     this.audio?.pause();
-    const audio = new Audio(this.ipc.voiceProfileAudioUrl(p.id, 'preview', p.updatedAt));
+    this.error.set(null);
+    if (p.engine === 'kittentts' && this.previewVersion === undefined) {
+      this.generatingPreview.set(true);
+      try {
+        const language = this.previewLanguage();
+        await this.ipc.previewVoiceProfile(p.id, sampleSentence(language), language);
+        this.previewVersion = Date.now();
+      } catch (err) {
+        if (!this.destroyRef.destroyed) this.error.set(toAppError(err));
+        return;
+      } finally {
+        this.generatingPreview.set(false);
+      }
+    }
+    if (this.destroyRef.destroyed) return;
+    const audio = new Audio(this.ipc.voiceProfileAudioUrl(p.id, 'preview', this.previewVersion ?? p.updatedAt));
     this.audio = audio;
     audio.onended = () => this.playingPreview.set(false);
-    audio.onerror = () => this.playingPreview.set(false);
+    const failed = () => {
+      if (this.audio !== audio) return;
+      this.playingPreview.set(false);
+      this.error.set({ code: 'ENGINE_UNAVAILABLE', message: this.i18n.instant('voice-clone.preview-failed') });
+    };
+    audio.onerror = failed;
     this.playingPreview.set(true);
-    void audio.play().catch(() => this.playingPreview.set(false));
+    void audio.play().catch(failed);
   }
 }
