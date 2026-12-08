@@ -62,6 +62,7 @@ export const VOICE_ENGINE_LABEL: Readonly<Record<VoiceEngineId, string>> = {
   zerotts: 'ZeroTTS',
   kokoro: 'Kokoro',
   supertonic: 'Supertonic 3',
+  kittentts: 'KittenTTS 2',
   voxcpm: 'VoxCPM2',
   openai: 'OpenAI',
 };

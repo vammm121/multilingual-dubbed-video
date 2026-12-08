@@ -1897,6 +1897,7 @@
       "label": "Lồng tiếng bằng giọng người trong video",
       "hint": "Ngay sau khi nhận dạng giọng nói, trước khi dịch, app tạo một giọng từ 8–15 giây nói rõ nhất trong video này (VieNeu-TTS 3.8, chạy trên máy) và lồng tiếng cả video bằng giọng đó. Độ dài câu dịch được tính theo tốc độ đọc của chính giọng này, nên không phải lồng bằng giọng mặc định trước rồi dịch lại. Một giọng cho cả video: hợp nhất với video một người nói.",
       "consent": "Tôi xác nhận lời cam kết ở trên",
+      "unavailable": "Tính năng này cần engine VieNeu-TTS 3.8. Kokoro chỉ có giọng preset, không thể giữ hoặc clone giọng người trong video.",
       "install": "Cần engine giọng VieNeu-TTS 3.8. Hãy cài trong mục Giọng đọc rồi quay lại.",
       "install-link": "Mở Giọng đọc",
       "language": "VieNeu-TTS 3.8 chỉ đọc {{langs}}: hãy chọn ngôn ngữ đó làm ngôn ngữ lồng tiếng để dùng giọng người trong video.",

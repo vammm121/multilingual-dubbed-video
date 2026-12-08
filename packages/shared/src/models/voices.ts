@@ -29,6 +29,8 @@ export type VoiceEngineId =
   | 'kokoro'
   /** Supertonic 3: 10 voices, each in 31 languages. */
   | 'supertonic'
+  /** KittenTTS 2: multilingual in-context voice cloning (no preset clone). */
+  | 'kittentts'
   /** VoxCPM2 (audio.cpp): cross-lingual voice cloning on a GPU / Apple chip. */
   | 'voxcpm'
   /** OpenAI TTS (cloud, opt-in with a key). */
@@ -360,6 +362,7 @@ export const VOICE_ENGINE_PROVIDER: Readonly<Record<VoiceEngineId, string>> = {
   zerotts: 'zerotts',
   kokoro: 'kokoro',
   supertonic: 'supertonic',
+  kittentts: 'kittentts',
   voxcpm: 'voxcpm',
   openai: 'openai-tts',
 };

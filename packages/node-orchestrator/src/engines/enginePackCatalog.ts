@@ -910,6 +910,25 @@ export const ENGINE_PACKS: readonly EnginePackInfo[] = [
     licenseNote:
       'OpenRAIL-M (Supertonic 3 weights, Supertone; archived): commercial use is allowed, but its use restrictions apply to you, including disclosing that the speech is machine-generated. The inference code is Supertone\'s MIT sample. No updates or fixes will come upstream.',
   },
+  {
+    id: 'tts-kittentts',
+    kind: 'tts',
+    packKind: 'python-uv',
+    displayName: 'KittenTTS 2 (clone giọng, đa ngôn ngữ)',
+    description:
+      'Model 1.7B chạy CPU, dùng reference speech 5–30 giây để giữ chất giọng người trong video khi lồng tiếng. Hỗ trợ mục tiêu tiếng Nhật và tiếng Hàn; model tải lần đầu và có thể chiếm nhiều RAM hơn các engine preset nhẹ.',
+    providerId: 'kittentts',
+    family: 'kittentts',
+    variantLabel: 'KittenTTS 2',
+    version: 'kittenml-0.9.9 / KittenML/kitten-tts-2',
+    accel: 'cpu',
+    tier: 'workstation',
+    minRamMb: 8192,
+    approxSizeMb: 4200,
+    artifacts: [{ url: 'uv-env://tts-kittentts', approxSizeMb: 4200, destPath: 'venv' }],
+    licenseNote:
+      'Apache-2.0 theo model card KittenTTS 2. Voice cloning chỉ được chạy sau khi người dùng xác nhận quyền sử dụng giọng; artifact enrollment giữ reference.wav trong ZIP để có thể kiểm tra và di chuyển cùng voice profile.',
+  },
 
   // --- neural TTS: OmniVoice multilingual (uv-managed Python env, MLX) ------
   // Apple-Silicon-ONLY: mlx-audio runs OmniVoice (k2-fsa) via Apple's MLX (Metal),

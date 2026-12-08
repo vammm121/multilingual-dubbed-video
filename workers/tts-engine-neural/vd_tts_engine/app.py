@@ -49,10 +49,16 @@ def _preset_only_message() -> str:
 
 
 def _make_engine() -> Any:
-    """The adapter for this pack: a preset ONNX engine (``VD_TTS_ADAPTER``: zerotts,
-    kokoro, supertonic), VieNeu SDK 3.8 (``VIENEU_VARIANT=v38``), else 3.0.5 / v2."""
+    """Select a pack adapter without mixing preset and cloning capabilities."""
     adapter = (os.environ.get("VD_TTS_ADAPTER") or "").strip().lower()
     if adapter:
+        if adapter == "kittentts":
+            from .kitten import make_adapter  # noqa: PLC0415
+
+            engine = make_adapter(adapter)
+            if engine is None:
+                raise SystemExit(f"Unknown VD_TTS_ADAPTER '{adapter}'")
+            return engine
         from .presets import make_adapter  # noqa: PLC0415
 
         engine = make_adapter(adapter)

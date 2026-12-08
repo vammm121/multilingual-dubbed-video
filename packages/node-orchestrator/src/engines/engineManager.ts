@@ -80,8 +80,8 @@ function neuralTtsEnv(packDir: string, variant: 'v2' | 'v3' | 'v38', packId?: st
   };
 }
 
-/** Env for a preset-voice ONNX engine served by `vd_tts_engine` (presets.py). */
-function presetTtsEnv(packDir: string, adapter: 'zerotts' | 'kokoro' | 'supertonic'): Record<string, string> {
+/** Env for a neural TTS engine served by `vd_tts_engine`. */
+function presetTtsEnv(packDir: string, adapter: 'zerotts' | 'kokoro' | 'supertonic' | 'kittentts'): Record<string, string> {
   return {
     PYTHONPATH: prependPath(engineSrcDir(), process.env.PYTHONPATH),
     VD_PACK_DIR: packDir,
@@ -514,6 +514,14 @@ export const ENGINE_LAUNCH_SPECS: Record<string, EngineLaunchSpec> = {
     env: ({ packDir }) => presetTtsEnv(packDir, 'supertonic'),
     healthPath: '/health',
     heavy: false,
+  },
+  kittentts: {
+    pythonModule: 'vd_tts_engine',
+    args: ({ port }) => ['--port', String(port)],
+    env: ({ packDir }) => presetTtsEnv(packDir, 'kittentts'),
+    healthPath: '/health',
+    // 1.7B autoregressive CPU model; provider serializes requests.
+    heavy: true,
   },
   // OmniVoice (Apple Silicon / PyTorch MPS) — same bundled-server pattern as
   // VieNeu: the venv supplies torch + omnivoice, PYTHONPATH supplies our

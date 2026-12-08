@@ -55,6 +55,7 @@ export type EngineFamilyId =
   | 'zerotts'
   | 'kokoro'
   | 'supertonic'
+  | 'kittentts'
   | 'omnivoice'
   | 'speaker-detection'
   | 'subtitle-reading'

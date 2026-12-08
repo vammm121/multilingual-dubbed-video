@@ -267,6 +267,23 @@ const UV_REQUIREMENTS: Record<string, UvRequirementSpec> = {
       'uvicorn==0.54.0',
     ],
   },
+  // KittenTTS 2 is deliberately separate from the light ONNX preset packs:
+  // torch + transformers are required by its 1.7B CPU in-context clone model.
+  'tts-kittentts': {
+    base: [
+      'kittenml==0.9.9',
+      'torch>=2.6.0',
+      'torchaudio>=2.6.0',
+      'transformers>=4.48.0',
+      'safetensors>=0.5.0',
+      'numpy>=2.0.0',
+      'scipy>=1.13.0',
+      'soundfile>=0.13.0',
+      'huggingface_hub>=0.27.0',
+      'fastapi==0.162.0',
+      'uvicorn==0.54.0',
+    ],
+  },
   // VieNeu-TTS v2 (24 kHz): pin vieneu 2.7.0, the last release where v2 is the
   // native default and llama-cpp-python + the ONNX NeuCodec decoder are CORE deps
   // (so preset-voice synthesis is CPU + torch-free). The extra index serves CPU

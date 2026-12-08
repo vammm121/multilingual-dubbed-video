@@ -338,6 +338,22 @@ export function createDefaultRegistry(
         voiceRefs,
       ),
     );
+    // KittenTTS 2 is the multilingual in-context cloning engine. It has no
+    // VideoDubber preset voices: every request must carry an enrolled reference.
+    // Keep concurrency at one because the 1.7B CPU model is autoregressive.
+    registry.registerTts(
+      new NeuralTtsProvider(
+        'kittentts',
+        'KittenTTS 2 (clone giọng, đa ngôn ngữ)',
+        'kittentts',
+        engines,
+        store,
+        timeout,
+        false,
+        voiceRefs,
+        { unitsPerRequest: 1 },
+      ),
+    );
     // The preset-voice ONNX engines (vd_tts_engine/presets.py), each its own
     // pack. Fast on the CPU, so 16 lines per request; Kokoro and Supertonic
     // honour a speaking rate, so over-long lines are re-voiced faster rather

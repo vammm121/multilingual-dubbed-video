@@ -865,13 +865,8 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     return block ? { over: presetSplitsOver(block), min: block.minMinutes ?? DEFAULT_SERIES.min, max: block.maxMinutes ?? DEFAULT_SERIES.max } : null;
   });
 
-  /**
-   * Presets are among the first questions when the form opens with some to
-   * pick (they fill in the languages); else they wait under More options.
-   * Decided once, so saving the first preset does not move the section away
-   * from under the user's pointer.
-   */
-  protected readonly presetsUpFront = signal(false);
+  /** Presets are always available at the top of New project, including Save as preset. */
+  protected readonly presetsUpFront = signal(true);
   private presetsLoaded = false;
 
   /** A built-in preset's name in the reader's language. */
@@ -896,7 +891,7 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
     void this.loadBuiltinPresets();
     try {
       this.presets.set(await this.ipc.listPresets());
-      if (!this.presetsLoaded) this.presetsUpFront.set(this.presets().length > 0);
+      if (!this.presetsLoaded) this.presetsUpFront.set(true);
       this.presetsLoaded = true;
     } catch {
       /* no presets: the row offers only "Save as preset" */

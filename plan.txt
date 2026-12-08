@@ -415,11 +415,11 @@ Còn một điều chưa kiểm chứng: mình chưa chạy thử với model th
 
 Tính năng cần cho phép video nói tiếng Anh, Trung, Hàn, Nhật hoặc ngôn ngữ khác được dịch sang ngôn ngữ đích bằng một engine TTS phù hợp. Cần tách rõ hai mục tiêu: Kokoro cung cấp các preset voice đa ngôn ngữ; còn việc giữ đúng giọng/timbre của người nói gốc là **cross-lingual voice cloning**, một capability khác.
 
-Chọn **Kokoro làm engine TTS đa ngôn ngữ triển khai trước**. Kokoro là engine preset voice nhẹ, chạy CPU, đã có khung catalog/provider trong repository và phù hợp để người dùng chọn giọng đọc cho nhiều ngôn ngữ. Kokoro **không clone giọng từ reference audio**, vì vậy không được gắn nhãn hoặc quảng cáo là “giọng người trong video”. Tính năng copy giọng người trong video phải báo rằng Kokoro chỉ tạo bản dub bằng giọng Kokoro đã chọn.
+Chọn **Kokoro làm engine TTS preset đa ngôn ngữ** và bổ sung **KittenTTS 2 làm engine voice cloning đa ngôn ngữ**. Kokoro là engine preset voice nhẹ, chạy CPU, đã có khung catalog/provider trong repository và phù hợp để người dùng chọn giọng đọc cho nhiều ngôn ngữ. Kokoro **không clone giọng từ reference audio**, vì vậy không được gắn nhãn hoặc quảng cáo là “giọng người trong video”. KittenTTS 2 (`KittenML/kitten-tts-2`) nhận reference 5–30 giây, hỗ trợ tiếng Nhật và tiếng Hàn cùng các ngôn ngữ được model công bố, và có đường chạy CPU không cần GPU. Tính năng copy giọng người trong video phải dùng KittenTTS 2 khi engine đã được cài và reference hợp lệ.
 
-Cross-lingual cloning được giữ thành phase riêng, chưa chọn model trong thay đổi này. Có thể đánh giá lại VoxCPM2 hoặc model khác sau khi có yêu cầu phần cứng, license và benchmark thực tế. Không dùng OmniVoice làm fallback âm thầm: catalog hiện tại ghi model weights là CC BY-NC 4.0 và reference cloning chưa được nối vào worker của repository.
+KittenTTS 2 được đưa vào phase cross-lingual cloning đầu tiên. Không dùng các model KittenTTS Pico/Nano/Mini cho voice-from-video vì các bản nhỏ này chỉ cung cấp preset voice. VoxCPM2 và các model cloning khác vẫn là ứng viên đánh giá sau nếu cần chất lượng hoặc ngôn ngữ ngoài phạm vi KittenTTS. Không dùng OmniVoice làm fallback âm thầm: catalog hiện tại ghi model weights là CC BY-NC 4.0 và reference cloning chưa được nối vào worker của repository.
 
-VieNeu-TTS vẫn giữ vai trò engine tối ưu cho tiếng Việt với preset voice và cloning tiếng Việt hiện có. Piper, Kokoro, Supertonic và OpenAI tiếp tục là các engine preset/fallback theo ngôn ngữ; chúng không được đánh dấu là cross-lingual clone nếu không giữ được timbre của reference. Khi engine clone không hỗ trợ ngôn ngữ đích, UI phải báo rõ và yêu cầu chọn engine khác, không âm thầm đổi sang giọng mặc định.
+VieNeu-TTS vẫn giữ vai trò engine tối ưu cho tiếng Việt với preset voice và cloning tiếng Việt hiện có. KittenTTS 2 chịu trách nhiệm cloning đa ngôn ngữ trong phạm vi model hỗ trợ; Kokoro, Piper, Supertonic và OpenAI tiếp tục là các engine preset/fallback theo ngôn ngữ. Các engine preset không được đánh dấu là cross-lingual clone nếu không giữ được timbre của reference. Khi engine clone không hỗ trợ ngôn ngữ đích, UI phải báo rõ và yêu cầu chọn engine khác, không âm thầm đổi sang giọng mặc định.
 
 ## Phase 0 — kiểm kê và chốt contract
 
@@ -445,9 +445,19 @@ VieNeu-TTS vẫn giữ vai trò engine tối ưu cho tiếng Việt với preset
 - Lọc ngôn ngữ trước khi chạy: không để Kokoro đọc ngôn ngữ không có phonemizer bằng voice sai ngôn ngữ. Nếu target không nằm trong catalog, yêu cầu người dùng đổi engine.
 - Giữ output WAV chuẩn, atomic write, retry/resume, batch giới hạn và fallback lỗi có cấu trúc. Fallback chỉ đổi sang engine khác khi người dùng cho phép và phải hiện warning.
 
+## Phase 2A — tích hợp worker và provider KittenTTS 2
+
+- Thêm engine id/provider riêng `kittentts` cho model `KittenML/kitten-tts-2`; không dùng chung capability với Kokoro và không đăng ký KittenTTS Pico/Nano/Mini như engine cloning.
+- Worker phải expose `/health`, `/warmup`, `/voices`, `/synthesize-segments` và `/enroll` theo contract TTS hiện có. `/enroll` nhận reference WAV 5–30 giây, transcript tùy chọn; nếu transcript không có thì cho phép worker dùng ASR tích hợp theo khả năng của KittenTTS 2 hoặc trả lỗi rõ ràng.
+- Chạy CPU là đường mặc định được hỗ trợ; khai báo yêu cầu khoảng 6 GB RAM, model download, quantization/weight variant và thời gian dự kiến. Không yêu cầu GPU để bật capability, nhưng UI phải cảnh báo CPU có thể chậm hơn realtime trên máy yếu.
+- Catalog phải ghi rõ KittenTTS 2 hỗ trợ voice cloning, cross-lingual cloning và các ngôn ngữ thực tế của model, bao gồm `ja` và `ko`; không suy ra capability từ tên model hoặc từ các preset voice.
+- Enrollment phải lưu `engine: 'kittentts'`, model revision, reference fingerprint, reference language, transcript nếu có, sample rate và policy consent. Cache key synthesis gồm engine/model revision, voice profile, target language, text và generation parameters.
+- Trước synthesis, worker kiểm tra target language và trạng thái enrollment. Không cho KittenTTS 2 chạy nếu reference bị thiếu/nhiễu, engine chưa cài, model revision không khớp hoặc target language ngoài catalog.
+- Giữ batch, retry, atomic output, resume và alignment hiện có. Fallback từ KittenTTS 2 sang Kokoro/VieNeu chỉ thực hiện khi người dùng đã cho phép và phải ghi warning rằng đó là preset voice hoặc engine khác, không phải clone thành công.
+
 ## Phase 3 — nối vào pipeline lồng tiếng
 
-- Mở rộng `TtsProvider`/`TtsInput` để truyền `voiceProfileId`, engine enrollment, reference language và target language tới provider mà không làm hỏng request cũ chỉ có `voiceId`.
+- Mở rộng `TtsProvider`/`TtsInput` để truyền `voiceProfileId`, engine enrollment, reference language và target language tới provider mà không làm hỏng request cũ chỉ có `voiceId`. Với `voiceFromVideo`, ưu tiên enrollment `kittentts` nếu người dùng chọn KittenTTS 2; VieNeu vẫn được dùng khi target/cấu hình yêu cầu VieNeu.
 - Sửa voice resolution: một line ưu tiên `line.voiceId`, sau đó `speakerVoices[speakerId]`, sau đó project voice; xác nhận voice profile có enrollment đúng engine trước khi bắt đầu run.
 - Tách hai lỗi: engine không hỗ trợ ngôn ngữ đích và engine có hỗ trợ nhưng reference không đạt chuẩn. Cả hai phải xuất hiện trong readiness gate trước khi pipeline chạy.
 - Giữ nguyên bước alignment/time-stretch hiện có. Kokoro sinh ở tốc độ tự nhiên; không thay đổi bản dịch chỉ vì engine mới, và không thêm một LLM rewrite pass.
@@ -456,7 +466,7 @@ VieNeu-TTS vẫn giữ vai trò engine tối ưu cho tiếng Việt với preset
 
 ## Phase 4 — UI và trải nghiệm chọn engine
 
-- Trong màn hình `Tổng hợp giọng nói`, hiển thị engine theo capability thay vì gom tất cả thành “có thể clone”. Badge phải phân biệt `preset`, `cloning`, `cross-lingual cloning`.
+- Trong màn hình `Tổng hợp giọng nói`, hiển thị engine theo capability thay vì gom tất cả thành “có thể clone”. Badge phải phân biệt `preset`, `cloning`, `cross-lingual cloning`. KittenTTS 2 phải hiển thị là engine clone đa ngôn ngữ; Kokoro phải hiển thị là preset-only.
 - Với lựa chọn “Lồng tiếng bằng giọng người trong video”, hiển thị rõ Kokoro là “giọng Kokoro đã chọn”, không phải giọng clone. Chỉ cho phép nhãn “giữ giọng người trong video” khi một engine cross-lingual cloning thực sự được cài và đã tạo enrollment/reference hợp lệ.
 - Hiển thị yêu cầu máy, dung lượng tải, ngôn ngữ hỗ trợ, sample-rate, thời gian dự kiến và license/consent trước khi cài hoặc bắt đầu.
 - Cho preview bằng một câu ngắn trong ngôn ngữ đích trước khi lồng tiếng toàn video; preview phải dùng cùng reference/profile và seed ổn định.
@@ -466,13 +476,13 @@ VieNeu-TTS vẫn giữ vai trò engine tối ưu cho tiếng Việt với preset
 ## Phase 5 — kiểm thử và benchmark chấp nhận
 
 - Unit test shared contract, capability filtering, voice resolution, consent, fingerprint/cache invalidation và backward compatibility của project cũ.
-- Worker test bằng fake model: language filtering, preset voice, deterministic output, batch, retry, model missing và lỗi phonemizer.
+- Worker test bằng fake model: language filtering, preset voice, KittenTTS enrollment, transcript tùy chọn, deterministic output, batch, retry, model missing, lỗi reference và lỗi phonemizer.
 - Integration test từ source video → STT/speaker detection → chọn voice Kokoro → dịch → synthesis → alignment, với một speaker và nhiều speaker.
 - Test tối thiểu các cặp: English→Vietnamese, Chinese→Vietnamese, Japanese→Vietnamese, Vietnamese→English và một cặp châu Âu; kiểm tra không trộn speaker và không đọc sai ngôn ngữ.
-- Benchmark riêng cho Kokoro: pronunciation, intelligibility, RTF, RAM, độ ổn định giữa các câu và độ dài sau alignment. Không dùng “voice similarity” làm tiêu chí pass cho Kokoro vì engine không clone giọng. Cross-lingual cloning sẽ có benchmark similarity riêng ở phase sau.
+- Benchmark riêng cho Kokoro: pronunciation, intelligibility, RTF, RAM, độ ổn định giữa các câu và độ dài sau alignment. Không dùng “voice similarity” làm tiêu chí pass cho Kokoro vì engine không clone giọng. Benchmark KittenTTS 2 riêng cho voice similarity, intelligibility tiếng Nhật/Hàn, RTF CPU, peak RAM, reference 5/8/15/30 giây, độ ổn định qua nhiều đoạn và độ dài sau alignment.
 - Chỉ bật engine mặc định sau khi có model-backed evaluation trên sample video đại diện. Test prompt hoặc fake worker không đủ để kết luận chất lượng giọng.
 - Kiểm tra license model/codec/dependency ở mỗi lần bump; không phát hành catalog nếu chưa xác định rõ quyền thương mại và nghĩa vụ disclosure/consent.
 
 ## Tiêu chí hoàn thành phase 1
 
-Một video có source language và target language nằm trong catalog Kokoro phải tạo được bản dub bằng voice preset đã chọn, phát âm đúng ngôn ngữ, không trộn voice giữa các speaker, resume được sau khi dừng, và báo lỗi rõ nếu Kokoro không hỗ trợ target. Project cũ không có `voiceFromVideo` vẫn chạy đúng như trước. Người dùng có thể chọn Kokoro, VieNeu hoặc preset engine khác; giao diện không được tuyên bố Kokoro giữ nguyên giọng người trong video. Tính năng clone giọng xuyên ngôn ngữ chỉ được bật sau một phase riêng với engine có capability thật.
+Một video có source language và target language nằm trong catalog Kokoro phải tạo được bản dub bằng voice preset đã chọn, phát âm đúng ngôn ngữ, không trộn voice giữa các speaker, resume được sau khi dừng, và báo lỗi rõ nếu Kokoro không hỗ trợ target. Với KittenTTS 2, video có reference đạt chuẩn phải tạo được enrollment và dub bằng cùng voice profile sang target language được hỗ trợ, gồm các ca kiểm thử tiếng Nhật và tiếng Hàn trên CPU. Project cũ không có `voiceFromVideo` vẫn chạy đúng như trước. Người dùng có thể chọn Kokoro, KittenTTS 2, VieNeu hoặc preset engine khác; giao diện không được tuyên bố Kokoro giữ nguyên giọng người trong video. Fallback phải hiện rõ, và voice cloning chỉ được coi là thành công khi enrollment cùng engine hoàn tất.

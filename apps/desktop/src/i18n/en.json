@@ -1897,6 +1897,7 @@
       "label": "Dub with the voice of the person in the video",
       "hint": "Right after speech-to-text, before translating, the app makes a voice from the clearest 8–15 seconds of speech in this video (VieNeu-TTS 3.8, on this computer) and dubs the whole video with it. The lines are sized for that voice's own pace, so there is no dub with a stock voice first and no second translation. One voice for the whole video: best for a video with one speaker.",
       "consent": "I confirm the statement above",
+      "unavailable": "This needs the VieNeu-TTS 3.8 engine. Kokoro has preset voices only; it cannot keep or clone the voice of the person in the video.",
       "install": "Needs the VieNeu-TTS 3.8 voice engine. Install it in Voices, then come back.",
       "install-link": "Open Voices",
       "language": "VieNeu-TTS 3.8 speaks {{langs}} only: choose that as the dub language to use the voice of the person in the video.",
