@@ -112,6 +112,9 @@ export function wholeTrackVoice(profiles: readonly VoiceProfile[], projectId: st
   return profiles.find(
     (p) =>
       (!engine || p.engine === engine) &&
+      // Older M5 enrollments may contain words from a different part of the video.
+      (p.engine !== 'm5tts' || (Boolean(p.reference?.transcript?.trim()) &&
+        (p.reference?.transcriptBy === 'stt' || p.reference?.transcriptBy === 'user'))) &&
       p.scope.kind === 'project' &&
       p.scope.projectId === projectId &&
       !p.scope.speakerId &&
@@ -155,6 +158,8 @@ export async function makeVoiceFromVideo(deps: VoiceFromVideoDeps, project: Proj
       `The video has ${(analysis.checks.speechMs / 1000).toFixed(1)} s of clear speech where the voice was looked for; it needs at least ${policy.minSpeechMs / 1000} s.`,
     );
   }
+  // The analysis window is clip-relative. Let the service transcribe the final
+  // enrollment WAV instead of matching these offsets to original-video lines.
   return deps.service.create(
     {
       analysisId: analysis.analysisId,

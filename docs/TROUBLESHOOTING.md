@@ -739,6 +739,13 @@ Implementation notes that belong to a developer rather than a user:
   removed, region-locked or account-gated: open it in a logged-out browser to
   check. The downloader only reaches what an anonymous visitor can already play.
 
+### M5 TTS truncated
+
+M5-TTS stops the voice step if a segment reaches the generation or context
+limit before the model signals the end of speech. No truncated take is used.
+Split or shorten the segment named in the error, or choose a shorter voice
+reference with a transcript of that exact excerpt, then retry the voice step.
+
 ### worker timeout
 Heavy model or large file — see [`WORKER_TIMEOUT`](#worker-timeout) for what to do at
 each step.

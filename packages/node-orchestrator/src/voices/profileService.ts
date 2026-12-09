@@ -55,6 +55,8 @@ export interface CreateProfileInput {
   gender?: 'female' | 'male';
   source?: VoiceProfile['source'];
   referenceLanguage?: string;
+  /** Verbatim transcript of the reference recording (used by M5-TTS). */
+  referenceText?: string;
   locale?: string;
 }
 
@@ -177,9 +179,20 @@ export class VoiceProfileService implements VoiceRefResolver {
     try {
       const reference = this.deps.store.fileOf(id, PROFILE_FILES.reference);
       await this.deps.prep.cut(input.analysisId, window, reference, signal);
+      const suppliedText = input.referenceText?.trim() || undefined;
+      let referenceText = suppliedText;
+      if (engine === 'm5tts' && !referenceText) {
+        referenceText = await this.transcribeReference(reference, input.referenceLanguage, signal);
+      }
       const enrollment = await this.onLane(
         `preview:${id}`,
-        () => provider.enroll(reference, this.deps.store.fileOf(id, PROFILE_FILES.enrollment(engine)), { denoise: input.denoise !== false }, signal),
+        () =>
+          provider.enroll(
+            reference,
+            this.deps.store.fileOf(id, PROFILE_FILES.enrollment(engine)),
+            { denoise: input.denoise !== false, ...(referenceText ? { referenceText } : {}) },
+            signal,
+          ),
         opts,
       );
       const createdAt = this.now().toISOString();
@@ -201,6 +214,9 @@ export class VoiceProfileService implements VoiceRefResolver {
                 durationMs: window.endMs - window.startMs,
                 sampleRate: 48_000,
                 sha256: referenceHash!,
+                ...(engine === 'm5tts' && referenceText
+                  ? { transcript: referenceText, transcriptBy: suppliedText ? 'user' as const : 'stt' as const }
+                  : {}),
               },
             }
           : {}),
@@ -241,12 +257,13 @@ export class VoiceProfileService implements VoiceRefResolver {
     if (requested && !voiceEngineInfo(profile.engine)?.languages.includes(requested.split('-')[0]!)) {
       throw new AppErrorException('VOICE_REFERENCE_REJECTED', `The voice engine "${profile.engine}" does not support preview language "${requested}".`);
     }
-    const language = requested || (profile.engine === 'kittentts' ? 'en' : 'vi-VN');
+    const isNonVi = profile.engine === 'kittentts' || profile.engine === 'm5tts';
+    const language = requested || (isNonVi ? 'en' : 'vi-VN');
     const provider = this.deps.registry().getTts(VOICE_ENGINE_PROVIDER[profile.engine]);
     const scratch = await fsp.mkdtemp(path.join(os.tmpdir(), 'vd-voice-preview-'));
     try {
       const sentence = (text ?? '').trim().slice(0, 300) ||
-        (profile.engine === 'kittentts' ? 'Hello, this is a voice you can use to dub your videos.' : PREVIEW_TEXT);
+        (isNonVi ? 'Hello, this is a voice you can use to dub your videos.' : PREVIEW_TEXT);
       const result = await this.onLane(
         `preview:${profile.id}`,
         () =>
@@ -343,6 +360,42 @@ export class VoiceProfileService implements VoiceRefResolver {
       updatedAt: this.now().toISOString(),
     });
     return { file, fingerprint: r.fingerprint };
+  }
+
+  /**
+   * Auto-transcribe a short reference WAV using the bundled local STT provider
+   * when an engine (M5-TTS) requires verbatim reference text and the caller did
+   * not supply one.
+   */
+  private async transcribeReference(
+    referencePath: string,
+    language: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    try {
+      const stt = this.deps.registry().getStt('faster-whisper');
+      const result = await stt.transcribe(
+        {
+          audioPath: referencePath,
+          model: 'base',
+          wordTimestamps: false,
+          ...(language ? { language } : {}),
+        },
+        signal,
+      );
+      const text = result.segments
+        .map((s) => s.sourceText.trim())
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+      if (text) return text;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+    }
+    throw new AppErrorException(
+      'VOICE_REFERENCE_REJECTED',
+      'M5-TTS requires the verbatim transcript of the reference audio, and automatic transcription returned no speech. Type the spoken words of the sample and try again.',
+    );
   }
 
   /** The project a voice is private to, if any (export refuses those). */

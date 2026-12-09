@@ -11,6 +11,7 @@
 import type { VoiceEngineId, VoiceEngineInfo, VoiceEntry, VoiceLicense } from '@videodubber/shared';
 import { splitSpeakerVoiceId, VOICE_ENGINE_PROVIDER } from '@videodubber/shared';
 import kittentts from './catalog/kittentts.json' with { type: 'json' };
+import m5tts from './catalog/m5tts.json' with { type: 'json' };
 import kokoro from './catalog/kokoro.json' with { type: 'json' };
 import openai from './catalog/openai.json' with { type: 'json' };
 import piper from './catalog/piper.json' with { type: 'json' };
@@ -37,6 +38,7 @@ export const VOICE_CATALOGS: readonly VoiceCatalogFile[] = [
   kokoro,
   supertonic,
   kittentts,
+  m5tts,
   openai,
 ] as unknown as VoiceCatalogFile[];
 
@@ -185,6 +187,19 @@ export const VOICE_ENGINES: readonly VoiceEngineInfo[] = [
     sampleRate: 24000,
     reference: { minSpeechMs: 5000, idealMs: 10000, maxMs: 30000, transcript: 'optional' },
     license: { ...APACHE, sourceUrl: 'https://huggingface.co/KittenML/kitten-tts-2' },
+    hardware: 'any',
+  },
+  {
+    id: 'm5tts',
+    providerId: VOICE_ENGINE_PROVIDER.m5tts,
+    packIds: ['tts-m5tts'],
+    languages: catalogLanguages('m5tts'),
+    cloning: true,
+    crossLingual: true,
+    speedControl: false,
+    sampleRate: 24000,
+    reference: { minSpeechMs: 3000, idealMs: 8000, maxMs: 15000, transcript: 'required' },
+    license: { ...APACHE, sourceUrl: 'https://huggingface.co/ASLP-lab/M5-TTS-50M-ONNX' },
     hardware: 'any',
   },
   {

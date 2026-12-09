@@ -929,6 +929,25 @@ export const ENGINE_PACKS: readonly EnginePackInfo[] = [
     licenseNote:
       'Apache-2.0 theo model card KittenTTS 2. Voice cloning chỉ được chạy sau khi người dùng xác nhận quyền sử dụng giọng; artifact enrollment giữ reference.wav trong ZIP để có thể kiểm tra và di chuyển cùng voice profile.',
   },
+  {
+    id: 'tts-m5tts',
+    kind: 'tts',
+    packKind: 'python-uv',
+    displayName: 'M5-TTS 50M (ONNX CPU, clone giọng, 6 ngôn ngữ)',
+    description:
+      'Mô hình 50M thuần ONNX chạy nhanh hơn thời gian thực trên CPU (RTF ~0.65, không cần PyTorch/GPU). Hỗ trợ clone giọng xuyên ngôn ngữ và giọng mặc định cho 6 ngôn ngữ: Trung, Anh, Đức, Pháp, Nhật, Hàn. Tải ~1.3 GB lần đầu.',
+    providerId: 'm5tts',
+    family: 'm5tts',
+    variantLabel: 'M5-TTS 50M (ONNX)',
+    version: 'm5tts-50m-onnx/6a009494',
+    accel: 'cpu',
+    tier: 'balanced',
+    minRamMb: 4096,
+    approxSizeMb: 1700,
+    artifacts: [{ url: 'uv-env://tts-m5tts', approxSizeMb: 1700, destPath: 'venv' }],
+    licenseNote:
+      'Apache-2.0 (ASLP-lab/M5-TTS-50M-ONNX & Qwen 12Hz codec). Voice cloning chỉ được chạy sau khi người dùng xác nhận quyền sử dụng giọng; artifact enrollment giữ reference.wav và metadata.json trong ZIP.',
+  },
 
   // --- neural TTS: OmniVoice multilingual (uv-managed Python env, MLX) ------
   // Apple-Silicon-ONLY: mlx-audio runs OmniVoice (k2-fsa) via Apple's MLX (Metal),

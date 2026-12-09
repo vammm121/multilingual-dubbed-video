@@ -187,10 +187,10 @@ export interface SubtitleStyle {
 }
 
 /** The cloning engines that can make the voice of the person in the video. */
-export type VoiceFromVideoEngine = 'vieneu' | 'kittentts';
+export type VoiceFromVideoEngine = 'vieneu' | 'm5tts' | 'kittentts';
 
 /** {@link VoiceFromVideoEngine}, in the order they are preferred for a dub language. */
-export const VOICE_FROM_VIDEO_ENGINES: readonly VoiceFromVideoEngine[] = ['vieneu', 'kittentts'];
+export const VOICE_FROM_VIDEO_ENGINES: readonly VoiceFromVideoEngine[] = ['vieneu', 'm5tts', 'kittentts'];
 
 /** {@link ProjectSettings.voiceFromVideo}. */
 export interface VoiceFromVideo {

@@ -208,6 +208,7 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   /** Whose voice it is, as the user says (casting by gender uses it). */
   protected readonly gender = signal<'' | 'male' | 'female'>('');
   protected readonly note = signal('');
+  protected readonly referenceText = signal('');
   protected readonly keepRecording = signal(true);
   protected readonly profile = signal<VoiceProfile | null>(null);
   protected readonly playingPreview = signal(false);
@@ -343,7 +344,9 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
   // ---- engine ----------------------------------------------------------------
 
   private setEngines(engines: VoiceEngineState[]): void {
-    this.engines.set(engines.filter((e) => e.cloning && e.reference && (e.id === 'vieneu' || e.id === 'kittentts')));
+    this.engines.set(
+      engines.filter((e) => e.cloning && e.reference && (e.id === 'vieneu' || e.id === 'm5tts' || e.id === 'kittentts')),
+    );
   }
 
   protected selectEngine(id: VoiceEngineId): void {
@@ -622,10 +625,11 @@ export class VoiceCloneDialogComponent implements OnInit, AfterViewInit, OnDestr
         name: this.name().trim(),
         engine: this.engineId(),
         ...(this.note().trim() ? { note: this.note().trim() } : {}),
+        ...(this.engineId() === 'm5tts' && this.referenceText().trim() ? { referenceText: this.referenceText().trim() } : {}),
         ...(this.gender() ? { gender: this.gender() as 'male' | 'female' } : {}),
         consent: { relation: this.relation(), statementVersion: consent.version, locale: this.i18n.locale(), accepted: true },
         keepRecording: this.keepRecording(),
-        denoise: this.engineId() !== 'kittentts' && this.denoise(),
+        denoise: this.engineId() !== 'kittentts' && this.engineId() !== 'm5tts' && this.denoise(),
         ...(this.projectId() ? { projectId: this.projectId() } : {}),
         // A project-video voice: the server takes the source from the analysis.
         ...(this.mode() === 'project'

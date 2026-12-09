@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppErrorException } from '@videodubber/shared';
+import { toHttpError } from '../../httpErrors.js';
 import { EnginePackStore } from '../../engines/enginePackStore.js';
 import type { EngineManager } from '../../engines/engineManager.js';
 import { setWorkerTransport, type WorkerTransport } from '../workerHttp.js';
@@ -142,6 +143,14 @@ describe('NeuralTtsProvider', () => {
     const result = await provider().synthesizeSegments(input);
     expect(result.reusedSegments).toBe(2);
     expect(result.segments.map((s) => s.text)).toEqual(['Đại đế ở đâu?', 'Tại.']);
+  });
+
+  it('propagates an incomplete M5 segment as a fatal 422, not a silent success', async () => {
+    const error = { code: 'M5_TTS_TRUNCATED', message: 'M5-TTS could not finish segment seg_0004.' };
+    setWorkerTransport(transport(async () => ({ status: 422, ok: false, text: JSON.stringify({ error }) })));
+    const result = await provider().synthesizeSegments(input).catch((err: unknown) => err);
+    expect(result).toBeInstanceOf(AppErrorException);
+    expect(toHttpError(result)).toMatchObject({ status: 422, error });
   });
 
   it('explains a timeout in terms of the voice step, not speech-to-text', async () => {

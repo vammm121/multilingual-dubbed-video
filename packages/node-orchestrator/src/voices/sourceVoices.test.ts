@@ -383,6 +383,7 @@ describe('voices from a project video', () => {
         }
         return {
           store,
+          registry,
           service: new VoiceProfileService({ store, prep, registry: () => registry, projectExists: async () => true, laneJob: laneJob as never }),
         };
       }
@@ -428,15 +429,83 @@ describe('voices from a project video', () => {
         });
       });
 
+      function m5Service() {
+        const base = service(vi.fn(async (_owner: string, fn: () => Promise<unknown>) => fn()));
+        const transcribe = vi.fn(async ({ audioPath }: { audioPath: string }) => {
+          expect(parseWavPcm16(await fsp.readFile(audioPath)).samples.length).toBeGreaterThan(0);
+          return { segments: [{ sourceText: 'words from the final cut' }] };
+        });
+        const enroll = vi.fn(async (_reference: string, out: string, _opts: { referenceText?: string }) => {
+          await fsp.writeFile(out, 'm5 enrollment');
+          return { fingerprint: 'c'.repeat(64), engineVersion: 'test' };
+        });
+        base.registry.registerStt({ id: 'faster-whisper', isLocal: true, transcribe } as never);
+        base.registry.registerTts({ id: 'm5tts', isLocal: true, enroll, synthesizeSegments: async () => ({ segments: [] }) } as never);
+        return { ...base, transcribe, enroll };
+      }
+
+      it('transcribes the final M5 WAV when a mid-video sample has clip-relative offsets', async () => {
+        const { store, service: svc, transcribe, enroll } = m5Service();
+        await fsp.writeFile(path.join(tmp, 'p', 'original.wav'), tone(60_000));
+        const words = Array.from({ length: 20 }, (_, i) => ({
+          word: 'word', startMs: 45_000 + i * 500, endMs: 45_500 + i * 500, confidence: 1,
+        }));
+        await fsp.writeFile(path.join(tmp, 'p', 'source.json'), JSON.stringify({ segments: [
+          { id: 'seg_0001', startMs: 2000, endMs: 6000, sourceText: 'unrelated opening sentence' },
+          { id: 'seg_0002', startMs: 45_000, endMs: 55_000, sourceText: 'entire uncut line', words },
+        ] }));
+        const project = settings({ ...settings().settings.voiceFromVideo!, engine: 'm5tts' }, 'ja');
+        const deps = { source: deps0(), service: svc, list: (id: string) => store.list(id) };
+        const made = await makeVoiceFromVideo(deps, project);
+        expect(media.referenceClip).toHaveBeenCalledWith(
+          path.join(tmp, 'p', 'original.wav'), expect.any(String), expect.objectContaining({ startMs: 44_800 }), undefined,
+        );
+        const wav = store.fileOf(made.id, 'reference.wav');
+        expect(transcribe).toHaveBeenCalledTimes(1);
+        expect(transcribe).toHaveBeenCalledWith(expect.objectContaining({ audioPath: wav, language: 'en' }), undefined);
+        expect(enroll).toHaveBeenCalledWith(wav, expect.any(String), expect.objectContaining({ referenceText: 'words from the final cut' }), undefined);
+        expect((await store.require(made.id)).reference).toMatchObject({ transcript: 'words from the final cut', transcriptBy: 'stt' });
+
+        // Simulate a profile created before this fix; creating a new voice must not rewrite the old one.
+        const legacy = await store.require(made.id);
+        delete legacy.reference!.transcript;
+        delete legacy.reference!.transcriptBy;
+        await store.save(legacy);
+        const before = await fsp.readFile(store.fileOf(legacy.id, 'profile.json'));
+        const fresh = await makeVoiceFromVideo(deps, project);
+        expect(fresh.id).not.toBe(legacy.id);
+        expect(await fsp.readFile(store.fileOf(legacy.id, 'profile.json'))).toEqual(before);
+        expect(voiceFromVideoPending({ settings: { ...project.settings, ttsVoiceId: legacy.id } })).toBe(false);
+        expect((await makeVoiceFromVideo(deps, project)).id).toBe(fresh.id);
+        expect(transcribe).toHaveBeenCalledTimes(2);
+      });
+
+      it('uses a manual M5 reference transcript without STT and records its provenance', async () => {
+        const { store, service: svc, transcribe, enroll } = m5Service();
+        const sample = await analyzeProjectSource(deps0(), PROJECT, POLICY);
+        const made = await svc.create({
+          name: 'Manual', engine: 'm5tts', analysisId: sample.analysisId, window: sample.window,
+          projectId: PROJECT, referenceText: '  hand-checked words  ',
+          consent: { relation: 'source-video', statementVersion: CONSENT_VERSION, locale: 'en', accepted: true },
+        });
+        expect(transcribe).not.toHaveBeenCalled();
+        expect(enroll.mock.calls[0]?.[2].referenceText).toBe('hand-checked words');
+        expect((await store.require(made.id)).reference).toMatchObject({ transcript: 'hand-checked words', transcriptBy: 'user' });
+      });
+
       it('picks the engine chosen in New project, else the first that speaks the dub language', () => {
         const consent = settings().settings.voiceFromVideo!;
         expect(voiceFromVideoEngine({ targetLanguage: 'vi-VN', voiceFromVideo: consent })).toBe('vieneu');
-        expect(voiceFromVideoEngine({ targetLanguage: 'ko-KR', voiceFromVideo: consent })).toBe('kittentts');
-        expect(voiceFromVideoEngine({ targetLanguage: 'en', voiceFromVideo: consent })).toBe('kittentts');
+        expect(voiceFromVideoEngine({ targetLanguage: 'ko-KR', voiceFromVideo: consent })).toBe('m5tts');
+        expect(voiceFromVideoEngine({ targetLanguage: 'en', voiceFromVideo: consent })).toBe('m5tts');
+        expect(voiceFromVideoEngine({ targetLanguage: 'es', voiceFromVideo: consent })).toBe('kittentts');
         expect(voiceFromVideoEngine({ targetLanguage: 'th', voiceFromVideo: consent })).toBe('vieneu');
         expect(voiceFromVideoEngine({ targetLanguage: 'vi', voiceFromVideo: { ...consent, engine: 'kittentts' } })).toBe('kittentts');
+        expect(voiceFromVideoEngine({ targetLanguage: 'ko', voiceFromVideo: { ...consent, engine: 'm5tts' } })).toBe('m5tts');
         const kept = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, engine: 'kittentts' });
         expect(kept?.engine).toBe('kittentts');
+        const keptM5 = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, engine: 'm5tts' });
+        expect(keptM5?.engine).toBe('m5tts');
         const dropped = sanitizeVoiceFromVideo({ consent: { relation: 'source-video', statementVersion: CONSENT_VERSION }, engine: 'kokoro' });
         expect(dropped).not.toHaveProperty('engine');
       });

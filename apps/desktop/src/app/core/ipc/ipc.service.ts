@@ -791,6 +791,7 @@ export class IpcService {
     projectId?: string;
     source?: { kind: 'recording' | 'file'; fileName?: string };
     gender?: 'female' | 'male';
+    referenceText?: string;
   }): Promise<VoiceProfile> {
     return this.http('POST', '/voice-profiles', { engine: 'vieneu', ...body });
   }

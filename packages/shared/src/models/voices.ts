@@ -29,8 +29,10 @@ export type VoiceEngineId =
   | 'kokoro'
   /** Supertonic 3: 10 voices, each in 31 languages. */
   | 'supertonic'
-  /** KittenTTS 2: multilingual in-context voice cloning (no preset clone). */
+  /** KittenTTS 2: multilingual in-context voice cloning + 115 preset voices. */
   | 'kittentts'
+  /** M5-TTS 50M (ONNX): fast CPU multilingual voice cloning (6 languages). */
+  | 'm5tts'
   /** VoxCPM2 (audio.cpp): cross-lingual voice cloning on a GPU / Apple chip. */
   | 'voxcpm'
   /** OpenAI TTS (cloud, opt-in with a key). */
@@ -342,6 +344,7 @@ export function voiceEngineOfId(voiceId: string | undefined | null): VoiceEngine
   if (voiceId.startsWith('kokoro-')) return 'kokoro';
   if (voiceId.startsWith('supertonic-')) return 'supertonic';
   if (voiceId.startsWith('kittentts-')) return 'kittentts';
+  if (voiceId.startsWith('m5tts-')) return 'm5tts';
   if (voiceId.startsWith('voxcpm-')) return 'voxcpm';
   if (voiceId.startsWith('openai-')) return 'openai';
   return 'piper';
@@ -364,6 +367,7 @@ export const VOICE_ENGINE_PROVIDER: Readonly<Record<VoiceEngineId, string>> = {
   kokoro: 'kokoro',
   supertonic: 'supertonic',
   kittentts: 'kittentts',
+  m5tts: 'm5tts',
   voxcpm: 'voxcpm',
   openai: 'openai-tts',
 };

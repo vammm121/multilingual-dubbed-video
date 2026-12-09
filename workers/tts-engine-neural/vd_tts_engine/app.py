@@ -8,9 +8,9 @@ NeuralTtsProvider can call it unchanged (only the base URL differs):
     POST /synthesize-segments  -> { segments: [...], engine, fallbackSegments }
 
 Robustness: each segment is synthesized independently; if the neural engine isn't
-loadable (deps/weights missing) or a segment errors, a placeholder SILENT WAV is
-written for that segment and `fallbackSegments` is incremented — so a run never
-hard-fails on TTS. The orchestrator's alignment/ffmpeg stage stretches each clip
+loadable (deps/weights missing) or an ordinary segment error occurs, a placeholder
+SILENT WAV is written and `fallbackSegments` is incremented. An incomplete M5
+utterance stops the batch instead of silently exporting partial speech. The orchestrator's alignment/ffmpeg stage stretches each clip
 to its timing window, so reported durations are the real measured WAV durations.
 
 Resumability: a clip whose text and voice are unchanged since an earlier request
@@ -34,6 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import clipcache, voices
 from .engine import VieNeuEngine
+from .synthesis_errors import M5Truncated
 from .wavio import read_wav_duration_ms, write_silent_wav
 
 logger = logging.getLogger("vd_tts_engine")
@@ -54,6 +55,13 @@ def _make_engine() -> Any:
     if adapter:
         if adapter == "kittentts":
             from .kitten import make_adapter  # noqa: PLC0415
+
+            engine = make_adapter(adapter)
+            if engine is None:
+                raise SystemExit(f"Unknown VD_TTS_ADAPTER '{adapter}'")
+            return engine
+        if adapter == "m5tts":
+            from .m5tts import make_adapter  # noqa: PLC0415
 
             engine = make_adapter(adapter)
             if engine is None:
@@ -193,6 +201,7 @@ class EnrollRequest(BaseModel):
     referencePath: str
     outPath: str
     denoise: bool = True
+    referenceText: str | None = None
 
 
 class EnrollResponse(BaseModel):
@@ -293,7 +302,10 @@ def enroll(req: EnrollRequest) -> Any:
     if not getattr(_engine, "supports_cloning", False):
         return _error(422, "VOICE_ENGINE_CANNOT_CLONE", _preset_only_message())
     try:
-        out = _engine.enroll(req.referencePath, req.outPath, denoise=req.denoise)
+        enroll_kwargs: dict[str, Any] = {"denoise": req.denoise}
+        if req.referenceText is not None and _engine_name() == "m5tts":
+            enroll_kwargs["reference_text"] = req.referenceText
+        out = _engine.enroll(req.referencePath, req.outPath, **enroll_kwargs)
     except FileNotFoundError:
         return _error(422, "VOICE_REFERENCE_REJECTED", f"The reference recording is missing: {req.referencePath}")
     except Exception as exc:  # noqa: BLE001 - the engine's own message is the useful part
@@ -371,6 +383,21 @@ def synthesize_segments(req: SynthesizeRequest) -> Any:
             )
         except Exception as exc:  # noqa: BLE001 - e.g. the model failed to load
             errors = [exc] * len(misses)
+        # Validate the entire batch before publishing even its successful misses.
+        # Only remove files unique to this call; another request may share the cache.
+        for (i, _), error in zip(misses, errors):
+            if isinstance(error, M5Truncated):
+                for partial in partials:
+                    try:
+                        partial.unlink(missing_ok=True)
+                    except OSError as cleanup_error:
+                        logger.warning("Could not remove M5 partial %s: %s", partial.name, cleanup_error)
+                return _error(
+                    422,
+                    "M5_TTS_TRUNCATED",
+                    f"M5-TTS could not finish segment {req.segments[i].id}: {error} "
+                    "Split or shorten the line, or use a shorter reference and matching transcript, then retry.",
+                )
         for (i, final), partial, error in zip(misses, partials, errors):
             try:
                 if error is not None:

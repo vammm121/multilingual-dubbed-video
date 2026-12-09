@@ -56,6 +56,7 @@ export type EngineFamilyId =
   | 'kokoro'
   | 'supertonic'
   | 'kittentts'
+  | 'm5tts'
   | 'omnivoice'
   | 'speaker-detection'
   | 'subtitle-reading'

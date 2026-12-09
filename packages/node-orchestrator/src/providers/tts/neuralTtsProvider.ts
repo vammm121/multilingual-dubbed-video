@@ -139,7 +139,7 @@ export class NeuralTtsProvider implements TtsProvider {
   async enroll(
     referencePath: string,
     outPath: string,
-    opts: { denoise: boolean },
+    opts: { denoise: boolean; referenceText?: string },
     signal?: AbortSignal,
   ): Promise<VoiceEnrollmentResult> {
     if (!this.supportsCloning) {
@@ -147,7 +147,7 @@ export class NeuralTtsProvider implements TtsProvider {
     }
     const base = (await this.baseUrl(true)).replace(/\/$/, '');
     await this.waitUntilWarm(base, signal);
-    return this.enrollAt(base, referencePath, outPath, opts.denoise, signal);
+    return this.enrollAt(base, referencePath, outPath, opts.denoise, signal, opts.referenceText);
   }
 
   private enrollAt(
@@ -156,10 +156,11 @@ export class NeuralTtsProvider implements TtsProvider {
     outPath: string,
     denoise: boolean,
     signal?: AbortSignal,
+    referenceText?: string,
   ): Promise<VoiceEnrollmentResult> {
     return postWorkerJson<VoiceEnrollmentResult>(
       `${base}/enroll`,
-      { referencePath, outPath, denoise },
+      { referencePath, outPath, denoise, ...(referenceText ? { referenceText } : {}) },
       { timeoutMs: Math.min(this.timeoutMs, 10 * 60_000), workerName: 'Neural TTS engine', signal },
     );
   }

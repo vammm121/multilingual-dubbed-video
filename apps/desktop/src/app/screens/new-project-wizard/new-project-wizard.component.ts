@@ -99,6 +99,7 @@ import {
 
 /** The cloning engines' names, as the hint and the reasons say them. */
 function cloneEngineLabel(id: string): string {
+  if (id === 'm5tts') return 'M5-TTS 50M';
   return id === 'kittentts' ? 'KittenTTS 2' : 'VieNeu-TTS 3.8';
 }
 

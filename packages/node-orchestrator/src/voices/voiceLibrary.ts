@@ -162,8 +162,8 @@ export function matchesVoiceQuery(item: VoiceLibraryItem, query: VoiceQuery): bo
 export function engineRank(engine: VoiceEngineId, language: string | undefined): number {
   const vi = language ? baseLanguage(language) === 'vi' : false;
   const order: VoiceEngineId[] = vi
-    ? ['vieneu', 'vieneu-classic', 'zerotts', 'voxcpm', 'piper', 'supertonic', 'openai', 'kokoro', 'kittentts']
-    : ['kokoro', 'kittentts', 'voxcpm', 'supertonic', 'piper', 'openai', 'vieneu', 'vieneu-classic', 'zerotts'];
+    ? ['vieneu', 'vieneu-classic', 'zerotts', 'voxcpm', 'piper', 'supertonic', 'openai', 'kokoro', 'm5tts', 'kittentts']
+    : ['m5tts', 'kokoro', 'kittentts', 'voxcpm', 'supertonic', 'piper', 'openai', 'vieneu', 'vieneu-classic', 'zerotts'];
   const at = order.indexOf(engine);
   return at < 0 ? order.length : at;
 }

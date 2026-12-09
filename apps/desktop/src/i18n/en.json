@@ -136,6 +136,10 @@
         "title": "The chosen voice is not installed",
         "fix": "Install it in Voices, or choose another voice."
       },
+      "m5-tts-truncated": {
+        "title": "M5-TTS couldn't finish a line",
+        "fix": "Open Technical details to find the line. Split or shorten it, or use a shorter voice sample with its matching transcript, then run the voice step again."
+      },
       "unsupported-media": {
         "title": "This video format is not supported",
         "fix": "Use a common format such as MP4 (H.264 video with AAC sound), or convert the file with a video converter first."
@@ -983,7 +987,8 @@
       "custom-translate": "Translates through your own OpenAI-compatible endpoint and model (OpenRouter, DeepSeek, Groq, LM Studio, vLLM…). Set the Base URL and model in Cloud services & keys.",
       "piper-local": "Comes with the app: quick voices in many languages, less natural than VieNeu or ZeroTTS. Pick and download its voices on the Voices screen.",
       "openai-tts": "OpenAI's cloud voices, in many languages. The text is sent to OpenAI; needs an OpenAI key.",
-      "kittentts": "KittenTTS 2: 115 built-in voices in 16 languages (English, Japanese, Korean, Chinese…) plus in-context voice cloning. No Vietnamese. Runs on the CPU."
+      "kittentts": "KittenTTS 2: 115 built-in voices in 16 languages (English, Japanese, Korean, Chinese…) plus in-context voice cloning. No Vietnamese. Runs on the CPU.",
+      "m5tts": "M5-TTS 50M (ONNX): fast real-time CPU voice cloning for 6 languages (Chinese, English, German, French, Japanese, Korean) plus a default voice. No Vietnamese."
     },
     "providers": {
       "faster-whisper": "faster-whisper (built in)",
@@ -1007,6 +1012,7 @@
       "kokoro": "Kokoro (54 voices, 9 languages)",
       "supertonic": "Supertonic 3 (10 voices, 31 languages)",
       "kittentts": "KittenTTS 2 (115 voices, 16 languages + cloning)",
+      "m5tts": "M5-TTS 50M (ONNX CPU, 6 languages + cloning)",
       "omnivoice": "OmniVoice (600+ languages)",
       "neural-tts-v2": "VieNeu Neural TTS v2"
     },
@@ -2304,6 +2310,7 @@
       "kokoro": "Kokoro",
       "supertonic": "Supertonic 3",
       "kittentts": "KittenTTS 2",
+      "m5tts": "M5-TTS 50M",
       "voxcpm": "VoxCPM2",
       "openai": "OpenAI"
     },
@@ -2315,6 +2322,7 @@
       "kokoro": "54 voices in English, Japanese, Chinese, Spanish, French, Hindi, Italian and Portuguese. No Vietnamese. Runs on the CPU.",
       "supertonic": "10 voices, each speaking 31 languages (including Vietnamese, Korean and Japanese; no Chinese). Runs on the CPU. Clear in English and Korean; it reads Vietnamese slowly (lines come out about twice as long), so for Vietnamese VieNeu or ZeroTTS fit the timing better.",
       "kittentts": "115 built-in voices across 16 languages (English, Japanese, Korean, Chinese, French, German, Spanish…) plus voice cloning from a 5–30 second recording. No Vietnamese. Runs on the CPU (1.7B ternary model).",
+      "m5tts": "Fast 50M ONNX multilingual voice cloning across 6 languages (Chinese, English, German, French, Japanese, Korean) plus a built-in default voice. Runs faster than real time on CPU (no GPU or PyTorch required). No Vietnamese.",
       "voxcpm": "Cross-lingual voice cloning: keeps the original speaker's voice in a Vietnamese dub. Needs an NVIDIA GPU or an Apple chip.",
       "openai": "OpenAI's cloud voices, multilingual. Needs an API key in Settings → Cloud services; the text is sent to OpenAI."
     },
@@ -2410,6 +2418,9 @@
     "preview-failed": "The preview could not play.",
     "preview-language": "Preview language",
     "kitten-keep-recording-help": "KittenTTS 2 keeps the sample in its voice data for synthesis. Turn this on to keep a separate recording for use with another engine.",
+    "m5-transcript": "Reference transcript (optional)",
+    "m5-transcript-placeholder": "Exact words spoken in the 3–15s sample (leave empty to auto-transcribe)",
+    "m5-transcript-help": "M5-TTS needs the exact words spoken in the sample. Leave empty and VideoDubber will automatically transcribe it locally with faster-whisper.",
     "kitten-too-short": "At least 5 seconds of clear speech are needed.",
     "kitten-record-help": "Speak naturally for 15?25 seconds in a quiet place. KittenTTS 2 needs at least 5 seconds of clear speech from one speaker and uses up to 30 seconds of audio.",
     "engine-label": "Voice cloning engine",

@@ -355,6 +355,21 @@ export function createDefaultRegistry(
         { unitsPerRequest: 1 },
       ),
     );
+    // M5-TTS 50M (ONNX CPU): fast multilingual voice cloning (6 languages: zh, en, de, fr, ja, ko)
+    // plus a default preset voice. Runs faster than real time on 4-core CPU (RTF ~0.65).
+    registry.registerTts(
+      new NeuralTtsProvider(
+        'm5tts',
+        'M5-TTS 50M (ONNX CPU, clone giọng, 6 ngôn ngữ)',
+        'm5tts',
+        engines,
+        store,
+        timeout,
+        false,
+        voiceRefs,
+        { unitsPerRequest: 8 },
+      ),
+    );
     // The preset-voice ONNX engines (vd_tts_engine/presets.py), each its own
     // pack. Fast on the CPU, so 16 lines per request; Kokoro and Supertonic
     // honour a speaking rate, so over-long lines are re-voiced faster rather

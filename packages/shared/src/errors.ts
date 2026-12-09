@@ -22,6 +22,7 @@ export type ErrorCode =
   | 'TRANSLATION_PACKAGE_MISSING'
   | 'PIPER_MISSING'
   | 'TTS_VOICE_MISSING'
+  | 'M5_TTS_TRUNCATED'
   | 'UNSUPPORTED_MEDIA'
   | 'NO_AUDIO_STREAM'
   | 'INVALID_LANGUAGE'
@@ -109,6 +110,10 @@ export const REMEDIATIONS: Record<ErrorCode, { remediation: string; docsRef: str
     remediation:
       'The requested TTS voice is not available. Choose a different voice via GET /voices, or install the corresponding voice model.',
     docsRef: 'docs/MODEL_SETUP.md#tts-voice',
+  },
+  M5_TTS_TRUNCATED: {
+    remediation: 'Split or shorten the affected line, or use a shorter reference with its matching transcript, then retry synthesis.',
+    docsRef: 'docs/TROUBLESHOOTING.md#m5-tts-truncated',
   },
   UNSUPPORTED_MEDIA: {
     remediation:

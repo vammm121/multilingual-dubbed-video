@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = path.join(ROOT, 'packages/node-orchestrator/src/voices/catalog');
 
-const ENGINES = new Set(['piper', 'vieneu-classic', 'vieneu', 'zerotts', 'kokoro', 'supertonic', 'kittentts', 'voxcpm', 'openai']);
+const ENGINES = new Set(['piper', 'vieneu-classic', 'vieneu', 'zerotts', 'kokoro', 'supertonic', 'kittentts', 'm5tts', 'voxcpm', 'openai']);
 const CATEGORIES = new Set(['permissive', 'attribution', 'use-restricted', 'non-commercial', 'service-terms', 'unknown']);
 const GENDERS = new Set(['female', 'male', 'neutral']);
 const ACCENTS = new Set(['north', 'central', 'south']);
@@ -30,7 +30,7 @@ const ACCENTS = new Set(['north', 'central', 'south']);
 function engineOfId(id) {
   if (id.startsWith('vieneu-v3-') || id.startsWith('vieneu-v2-')) return 'vieneu-classic';
   if (id.startsWith('vieneu38-')) return 'vieneu';
-  for (const e of ['zerotts', 'kokoro', 'supertonic', 'kittentts', 'voxcpm', 'openai']) if (id.startsWith(`${e}-`)) return e;
+  for (const e of ['zerotts', 'kokoro', 'supertonic', 'kittentts', 'm5tts', 'voxcpm', 'openai']) if (id.startsWith(`${e}-`)) return e;
   return 'piper';
 }
 

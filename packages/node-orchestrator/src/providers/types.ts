@@ -80,7 +80,7 @@ export interface VoiceCloner {
   enroll(
     referencePath: string,
     outPath: string,
-    opts: { denoise: boolean },
+    opts: { denoise: boolean; referenceText?: string },
     signal?: AbortSignal,
   ): Promise<VoiceEnrollmentResult>;
 }

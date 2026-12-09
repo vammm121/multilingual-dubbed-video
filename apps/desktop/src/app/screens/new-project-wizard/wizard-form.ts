@@ -185,7 +185,7 @@ export function continueBlocker(f: {
 export type VoiceFromVideoAvailability = 'hidden' | 'install' | 'language' | 'ready';
 
 /** The cloning engines that make the voice from the video, preferred first. */
-export const VOICE_FROM_VIDEO_ENGINE_IDS = ['vieneu', 'kittentts'] as const;
+export const VOICE_FROM_VIDEO_ENGINE_IDS = ['vieneu', 'm5tts', 'kittentts'] as const;
 export type VoiceFromVideoEngineId = (typeof VOICE_FROM_VIDEO_ENGINE_IDS)[number];
 
 interface CloneEngineLike {

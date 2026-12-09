@@ -1,0 +1,53 @@
+{
+ "engine": "m5tts",
+ "generatedAt": "2026-12-08T14:15:00.000Z",
+ "sources": [
+  {
+   "repo": "ASLP-lab/M5-TTS-50M-ONNX",
+   "revision": "6a009494173b36257c1dc8611625956de08b27f3"
+  },
+  {
+   "repo": "ASLP-lab/M5-TTS",
+   "revision": "7b82cece14214243c444ae857260b60f41c169b7"
+  }
+ ],
+ "languages": [
+  "de",
+  "en",
+  "fr",
+  "ja",
+  "ko",
+  "zh"
+ ],
+ "voices": [
+  {
+   "id": "m5tts-default",
+   "engine": "m5tts",
+   "name": "M5 Default",
+   "languages": [
+    "zh",
+    "en",
+    "de",
+    "fr",
+    "ja",
+    "ko"
+   ],
+   "gender": "female",
+   "sampleRate": 24000,
+   "license": {
+    "category": "permissive",
+    "label": "Apache-2.0",
+    "sourceUrl": "https://huggingface.co/ASLP-lab/M5-TTS-50M-ONNX",
+    "attribution": "M5-TTS by ASLP@NPU and LycheeAI Lab"
+   },
+   "files": [],
+   "sizeMb": 0,
+   "recommended": true,
+   "preview": {
+    "url": "https://raw.githubusercontent.com/ASLP-lab/M5-TTS/7b82cece14214243c444ae857260b60f41c169b7/assets/aslp_default_voice.wav",
+    "sha256": "9498ad160d3e57bb74926413a30d746b50272e83ed01083b7190e6a590d8c3f2",
+    "bytes": 207404
+   }
+  }
+ ]
+}

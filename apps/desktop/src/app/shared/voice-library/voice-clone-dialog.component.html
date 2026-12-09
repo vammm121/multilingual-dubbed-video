@@ -294,12 +294,25 @@
       <span>{{ 'voice-clone.note' | translate }}</span>
       <input type="text" maxlength="500" [ngModel]="note()" (ngModelChange)="note.set($event)" [placeholder]="'voice-clone.note-placeholder' | translate" />
     </label>
+    @if (engineId() === 'm5tts') {
+      <label class="field">
+        <span>{{ 'voice-clone.m5-transcript' | translate }}</span>
+        <input
+          type="text"
+          maxlength="500"
+          [ngModel]="referenceText()"
+          (ngModelChange)="referenceText.set($event)"
+          [placeholder]="'voice-clone.m5-transcript-placeholder' | translate"
+        />
+      </label>
+      <p class="hint">{{ 'voice-clone.m5-transcript-help' | translate }}</p>
+    }
     <label class="choice">
       <input type="checkbox" [checked]="keepRecording()" (change)="keepRecording.set(!keepRecording())" />
       {{ 'voice-clone.keep-recording' | translate }}
     </label>
     <p class="hint">{{ (engineId() === 'kittentts' ? 'voice-clone.kitten-keep-recording-help' : 'voice-clone.keep-recording-help') | translate }}</p>
-    @if (engineId() === 'kittentts') {
+    @if (engineId() === 'kittentts' || engineId() === 'm5tts') {
       <label class="field">
         <span>{{ 'voice-clone.preview-language' | translate }}</span>
         <select [ngModel]="previewLanguage()" (ngModelChange)="previewLanguage.set($event)" [disabled]="busy() === 'create'">

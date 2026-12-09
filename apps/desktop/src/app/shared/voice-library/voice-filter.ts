@@ -74,8 +74,8 @@ export function matchesFilter(item: VoiceLibraryItem, f: VoiceFilterState): bool
 export function engineRank(engine: VoiceEngineId, language: string): number {
   const vi = baseLanguage(language) === 'vi';
   const order: VoiceEngineId[] = vi
-    ? ['vieneu', 'vieneu-classic', 'zerotts', 'voxcpm', 'piper', 'supertonic', 'openai', 'kokoro', 'kittentts']
-    : ['kokoro', 'kittentts', 'voxcpm', 'supertonic', 'piper', 'openai', 'vieneu', 'vieneu-classic', 'zerotts'];
+    ? ['vieneu', 'vieneu-classic', 'zerotts', 'voxcpm', 'piper', 'supertonic', 'openai', 'kokoro', 'm5tts', 'kittentts']
+    : ['m5tts', 'kokoro', 'kittentts', 'voxcpm', 'supertonic', 'piper', 'openai', 'vieneu', 'vieneu-classic', 'zerotts'];
   const at = order.indexOf(engine);
   return at < 0 ? order.length : at;
 }

@@ -14,7 +14,7 @@ import { EMPTY_FILTER, filterVoices } from './voice-filter';
  * kept whatever voice the previous engine had chosen: a Vietnamese project
  * switched to OpenAI still named a VieNeu voice and stopped at Start.
  */
-const LIBRARY_ONLY: ReadonlySet<VoiceEngineId> = new Set(['vieneu', 'zerotts', 'kokoro', 'supertonic', 'voxcpm', 'kittentts', 'openai']);
+const LIBRARY_ONLY: ReadonlySet<VoiceEngineId> = new Set(['vieneu', 'zerotts', 'kokoro', 'supertonic', 'voxcpm', 'kittentts', 'm5tts', 'openai']);
 
 /** The library engine a TTS provider speaks with, when its voices come from the library. */
 export function libraryEngineFor(providerId: string | undefined): VoiceEngineId | null {

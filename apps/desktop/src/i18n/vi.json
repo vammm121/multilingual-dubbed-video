@@ -136,6 +136,10 @@
         "title": "Giọng đọc đã chọn chưa được cài",
         "fix": "Hãy cài giọng này trong mục Giọng đọc, hoặc chọn giọng khác."
       },
+      "m5-tts-truncated": {
+        "title": "M5-TTS chưa đọc hết một đoạn",
+        "fix": "Mở Chi tiết kỹ thuật để xem đoạn nào bị ngắt. Chia đoạn hoặc rút ngắn lời thoại, hoặc dùng mẫu giọng ngắn hơn kèm phần chép lời khớp với mẫu, rồi chạy lại bước tạo giọng."
+      },
       "unsupported-media": {
         "title": "Không hỗ trợ định dạng video này",
         "fix": "Hãy dùng định dạng phổ biến như MP4 (hình H.264, tiếng AAC), hoặc chuyển đổi tệp bằng một phần mềm chuyển định dạng video trước."
@@ -983,7 +987,8 @@
       "custom-translate": "Dịch qua endpoint tương thích OpenAI và model tuỳ chọn (OpenRouter, DeepSeek, Groq, LM Studio, vLLM…). Cấu hình Base URL và model trong Dịch vụ đám mây & khoá.",
       "piper-local": "Có sẵn trong ứng dụng: giọng đọc nhanh cho nhiều ngôn ngữ, kém tự nhiên hơn VieNeu hay ZeroTTS. Chọn và tải giọng ở màn hình Giọng đọc.",
       "openai-tts": "Giọng đọc trên đám mây của OpenAI, nhiều ngôn ngữ. Văn bản được gửi tới OpenAI; cần khoá API OpenAI.",
-      "kittentts": "KittenTTS 2: 115 giọng có sẵn cho 16 ngôn ngữ (Anh, Nhật, Hàn, Trung…) và nhân bản giọng nói từ mẫu 5–30 giây. Không có tiếng Việt. Chạy trên CPU."
+      "kittentts": "KittenTTS 2: 115 giọng có sẵn cho 16 ngôn ngữ (Anh, Nhật, Hàn, Trung…) và nhân bản giọng nói từ mẫu 5–30 giây. Không có tiếng Việt. Chạy trên CPU.",
+      "m5tts": "M5-TTS 50M (ONNX): nhân bản giọng nói nhanh hơn thời gian thực trên CPU cho 6 ngôn ngữ (Trung, Anh, Đức, Pháp, Nhật, Hàn) kèm giọng mặc định. Không có tiếng Việt."
     },
     "providers": {
       "faster-whisper": "faster-whisper (có sẵn)",
@@ -1007,6 +1012,7 @@
       "kokoro": "Kokoro (54 giọng, 9 ngôn ngữ)",
       "supertonic": "Supertonic 3 (10 giọng, 31 ngôn ngữ)",
       "kittentts": "KittenTTS 2 (115 giọng, 16 ngôn ngữ + clone giọng)",
+      "m5tts": "M5-TTS 50M (ONNX CPU, 6 ngôn ngữ + clone giọng)",
       "omnivoice": "OmniVoice (hơn 600 ngôn ngữ)",
       "neural-tts-v2": "VieNeu Neural TTS v2"
     },
@@ -2304,6 +2310,7 @@
       "kokoro": "Kokoro",
       "supertonic": "Supertonic 3",
       "kittentts": "KittenTTS 2",
+      "m5tts": "M5-TTS 50M",
       "voxcpm": "VoxCPM2",
       "openai": "OpenAI"
     },
@@ -2315,6 +2322,7 @@
       "kokoro": "54 giọng tiếng Anh, Nhật, Trung, Tây Ban Nha, Pháp, Hindi, Ý và Bồ Đào Nha. Không có tiếng Việt. Chạy trên CPU.",
       "supertonic": "10 giọng, mỗi giọng đọc được 31 ngôn ngữ (có tiếng Việt, Hàn, Nhật; không có tiếng Trung). Chạy trên CPU. Đọc tiếng Anh và tiếng Hàn rõ; tiếng Việt thì đọc chậm (câu dài gấp khoảng hai lần), nên với tiếng Việt, VieNeu hoặc ZeroTTS khớp thời lượng hơn.",
       "kittentts": "115 giọng đọc có sẵn cho 16 ngôn ngữ (Anh, Nhật, Hàn, Trung, Pháp, Đức, Tây Ban Nha…) và nhân bản giọng nói từ mẫu 5–30 giây. Không có tiếng Việt. Chạy trên CPU (mô hình 1.7B ternary).",
+      "m5tts": "Mô hình 50M thuần ONNX nhân bản giọng nói xuyên ngôn ngữ cho 6 ngôn ngữ (Trung, Anh, Đức, Pháp, Nhật, Hàn) kèm giọng mặc định. Chạy nhanh hơn thời gian thực trên CPU (không cần GPU hay PyTorch). Không có tiếng Việt.",
       "voxcpm": "Nhân bản giọng xuyên ngôn ngữ: giữ giọng người nói gốc khi lồng tiếng sang tiếng Việt. Cần GPU NVIDIA hoặc chip Apple.",
       "openai": "Giọng đám mây của OpenAI, nói được nhiều ngôn ngữ. Cần khóa API trong Cài đặt → Dịch vụ đám mây; văn bản sẽ được gửi đến OpenAI."
     },
@@ -2410,6 +2418,9 @@
     "preview-failed": "Không phát được bản nghe thử.",
     "preview-language": "Ngôn ngữ nghe thử",
     "kitten-keep-recording-help": "KittenTTS 2 lưu đoạn mẫu trong hồ sơ giọng để tổng hợp âm thanh. Bật tùy chọn này để giữ thêm bản ghi riêng cho các engine khác.",
+    "m5-transcript": "Lời thoại của đoạn mẫu (tuỳ chọn)",
+    "m5-transcript-placeholder": "Nhập đúng lời nói trong đoạn mẫu 3–15s (để trống để tự nhận dạng)",
+    "m5-transcript-help": "M5-TTS cần đúng lời nói của đoạn mẫu để clone chuẩn. Nếu để trống, VideoDubber sẽ tự nhận dạng cục bộ bằng faster-whisper.",
     "kitten-too-short": "Cần ít nhất 5 giây tiếng nói rõ.",
     "kitten-record-help": "Nói tự nhiên khoảng 15–25 giây ở nơi yên tĩnh. KittenTTS 2 cần ít nhất 5 giây tiếng nói rõ của một người và dùng đoạn mẫu tối đa 30 giây.",
     "engine-label": "Engine nhân bản giọng",

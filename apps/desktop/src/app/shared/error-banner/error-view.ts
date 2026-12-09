@@ -28,6 +28,7 @@ const TRANSLATED: Record<ErrorCode, true> = {
   TRANSLATION_PACKAGE_MISSING: true,
   PIPER_MISSING: true,
   TTS_VOICE_MISSING: true,
+  M5_TTS_TRUNCATED: true,
   UNSUPPORTED_MEDIA: true,
   NO_AUDIO_STREAM: true,
   INVALID_LANGUAGE: true,
