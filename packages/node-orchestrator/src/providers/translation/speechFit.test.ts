@@ -75,9 +75,9 @@ describe('fitBudget', () => {
       'about 11 syllables (âm tiết), at least 9, never more than 12',
     );
     expect(budgetPhrase({ target: 1, min: 1, max: 1, unit: 'words' }, 'en')).toBe('about 1 words, never more');
-    // Continuous narration: the floor without the ceiling.
-    expect(budgetPhrase({ target: 11, min: 9, max: 12, unit: 'syllables' }, 'vi', { ceiling: false })).toBe(
-      'about 11 syllables (âm tiết), at least 9',
+    // Continuous narration: a pacing target, not a per-cue quota.
+    expect(budgetPhrase({ target: 11, min: 9, max: 12, unit: 'syllables' }, 'vi', { advisory: true })).toBe(
+      'about 11 syllables (âm tiết) (advisory)',
     );
   });
 });

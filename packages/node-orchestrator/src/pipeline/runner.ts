@@ -62,7 +62,7 @@ import {
   type TranslationDocContext,
   type VoiceProfile,
 } from '@videodubber/shared';
-import { alignSegments, summarizeAlignment, type AlignInputSegment } from '../alignment/align.js';
+import { alignmentSettingsForTranscript, alignSegments, summarizeAlignment, type AlignInputSegment, type AlignSettings } from '../alignment/align.js';
 import { setLaneWaitReporter, type LaneWait } from '../engines/engineOwner.js';
 import { flaggedLinesWarning, MAX_HELD_LINES, timingConflictWarning } from './beforeVoicing.js';
 import {
@@ -136,6 +136,7 @@ import { recordSongSuggestions } from '../songs/songSuggestions.js';
 import {
   estimateGroupDriftMs,
   isContinuousNarration,
+  isNarratedTranscript,
   maxGroupDriftMs,
   narrationMaxGroupDriftMs,
   planSynthesisGroups,
@@ -197,6 +198,7 @@ import { onDecoderWindow } from './decodeMerge.js';
 import { recordLoopEdits, type LoopOutcome } from './loopEdits.js';
 import { checkDigitalSilence, linesOverSilence, recordAudioDrift, silenceCheckWarning, speechMapForChecks, spotCheckTranscript } from './sourceChecksStep.js';
 import { expectedSpeechMs } from '../alignment/clipSpeech.js';
+import { cachedQcVad, measureDubQc, optionalMixQc, QC_VERSION } from './audioQc.js';
 import { formatClock } from '../activity/history.js';
 import type { ProviderRegistry } from '../providers/registry.js';
 import type { ProjectStore } from '../workspace/projectStore.js';
@@ -2490,15 +2492,7 @@ export class PipelineRunner {
     const languages = { sourceLanguage: settings.sourceLanguage, targetLanguage: settings.targetLanguage };
     await this.calibrateVoiceRate(project, paths, signal);
     const rate = await this.speechRateFor(project);
-    const continuousNarration = isContinuousNarration(
-      sourceSegments.map((s) => ({
-        id: s.id,
-        startMs: s.startMs,
-        endMs: s.endMs,
-        text: s.sourceText,
-        ...(s.speakerId ? { speakerId: s.speakerId } : {}),
-      })),
-    );
+    const continuousNarration = isNarratedTranscript(sourceSegments);
     if (continuousNarration) {
       this.deps.logger.info('Detected continuous narration; translation will preserve full meaning instead of fitting each cue independently.');
     }
@@ -2950,11 +2944,12 @@ export class PipelineRunner {
     // as it lands (translationCheckpoint.ts). The drafts are in the key: a line
     // edited during the pause gets the whole transcript reviewed again.
     const batchSegments = provider.isLocal ? 8 : undefined;
+    const continuousNarration = isNarratedTranscript(segments);
     const reviewKey = checkpointKey([
       'refine',
-      // 2 (2026-12-07): the review prompt asks for a length floor; batches
-      // reviewed under the ceiling-only prompt are not reused.
-      2,
+      // v3: advisory narration timing and accurate coverage of partial replies.
+      3,
+      continuousNarration,
       provider.id,
       (await provider.modelIdentity?.().catch(() => undefined)) ?? provider.displayName,
       languages.sourceLanguage,
@@ -2968,7 +2963,7 @@ export class PipelineRunner {
     const finished = (await readCheckpoint<ReviewedBatch[]>(paths.refineCheckpointJson, reviewKey)) ?? [];
     if (finished.length > 0) {
       this.deps.logger.info(
-        `Continuing the review: ${finished.reduce((n, b) => n + b.ids.length, 0)} of ${segments.length} lines were reviewed before it stopped.`,
+        `Continuing the review: ${finished.reduce((n, b) => n + b.ids.length - (b.unreviewedIds?.length ?? 0), 0)} of ${segments.length} requested lines had a review row before it stopped.`,
       );
     }
     const checkpoint = new CheckpointWriter<ReviewedBatch[]>(paths.refineCheckpointJson, reviewKey);
@@ -2981,12 +2976,13 @@ export class PipelineRunner {
           draftById: new Map(segments.map((s) => [s.id, (s.translatedText ?? '').trim()])),
           ...(documentContext ? { documentContext } : {}),
           mode: 'refine',
+          continuousNarration,
           ...(rate.perSecond !== undefined ? { perSecond: rate.perSecond } : {}),
           skipAnalysis: true,
           // A small local model mixes lines up in big batches (refinement.ts).
           ...(batchSegments !== undefined ? { batchSegments } : {}),
           onProgress: translationProgress(onProgress, (done, total) =>
-            this.deps.logger.info(`Reviewed ${done}/${total} lines...`),
+            this.deps.logger.info(`Processed ${done}/${total} lines for review...`),
           ),
           resume: new Map(finished.map((b) => [reviewBatchKey(b.ids), b])),
           onBatch: (batch) => {
@@ -3017,7 +3013,9 @@ export class PipelineRunner {
     const appliedIds = merged.applied.map((c) => c.id);
     await writeReport({
       provider: providerId,
-      reviewed: segments.length,
+      requested: segments.length,
+      reviewed: segments.length - outcome.unreviewedIds.length,
+      ...(outcome.unreviewedIds.length ? { unreviewedIds: outcome.unreviewedIds } : {}),
       changed: appliedIds.length,
       changedIds: appliedIds,
       changes: merged.applied,
@@ -3030,6 +3028,9 @@ export class PipelineRunner {
     });
     // The review is in translated.json and its report: a later review starts fresh.
     await checkpoint.discard();
+    if (outcome.unreviewedIds.length > 0) {
+      this.deps.logger.warn(`No review row for ${outcome.unreviewedIds.length}/${segments.length} requested lines; kept their drafts (IDs in the review report).`);
+    }
     if (outcome.failedBatches.length > 0) {
       this.deps.logger.warn(
         `The review model returned no usable reply for ${outcome.failedBatches.length} batch(es) even after a retry ` +
@@ -3395,10 +3396,10 @@ export class PipelineRunner {
     // translation can use the silence until the next line — or until the end of
     // the video for the last segment — instead of being flagged as a conflict).
     const totalDurationMs = (await this.deps.store.getProject(project.id)).mediaInfo?.durationMs;
-    const settings = {
-      maxSpeedRatio: project.settings.maxSpeedRatio,
-      allowedOverflowMs: project.settings.allowedOverflowMs,
-    };
+    const settings = alignmentSettingsForTranscript(project.settings, segments);
+    if (settings.preserveNarrationPauses) {
+      this.deps.logger.info('Continuous narration: leaving short readings and pauses at their chosen pace; overflow protection is unchanged.');
+    }
     let aligned = alignSegments(alignInputs, settings, totalDurationMs);
 
     // Learn the voice's real pace from the clips just measured (speechFit.ts):
@@ -3439,7 +3440,7 @@ export class PipelineRunner {
     // get their lines said more fully (dubPasses.lengthenUnderfilledLines),
     // re-voiced once; what is left, alignment's slow-down fills. Same switch
     // as auto-fit (it is the same "fit the lines to their time" choice).
-    if (project.settings.autoFitOverflow !== false) {
+    if (project.settings.autoFitOverflow !== false && !settings.preserveNarrationPauses) {
       aligned = await this.refitUnderfilledSegments(
         project,
         paths,
@@ -3689,7 +3690,7 @@ export class PipelineRunner {
     groups: SynthesisGroup[],
     alignInputs: AlignInputSegment[],
     aligned: AlignedSegment[],
-    settings: { maxSpeedRatio: number; allowedOverflowMs: number },
+    settings: AlignSettings,
     totalDurationMs: number | undefined,
     signal: AbortSignal,
     voiceRate: number | undefined,
@@ -3804,7 +3805,7 @@ export class PipelineRunner {
     groups: SynthesisGroup[],
     alignInputs: AlignInputSegment[],
     accepted: ReadonlyMap<string, string>,
-    settings: { maxSpeedRatio: number; allowedOverflowMs: number },
+    settings: AlignSettings,
     totalDurationMs: number | undefined,
     signal: AbortSignal,
     onBatch?: (done: number, total: number) => Promise<void>,
@@ -3867,7 +3868,7 @@ export class PipelineRunner {
     groups: SynthesisGroup[],
     alignInputs: AlignInputSegment[],
     aligned: AlignedSegment[],
-    settings: { maxSpeedRatio: number; allowedOverflowMs: number },
+    settings: AlignSettings,
     totalDurationMs: number | undefined,
     signal: AbortSignal,
     voiceRate: number | undefined,
@@ -3971,7 +3972,7 @@ export class PipelineRunner {
     groups: SynthesisGroup[],
     alignInputs: AlignInputSegment[],
     aligned: AlignedSegment[],
-    settings: { maxSpeedRatio: number; allowedOverflowMs: number },
+    settings: AlignSettings,
     totalDurationMs: number | undefined,
     signal: AbortSignal,
     onProgress: StepProgress = async () => {},
@@ -4038,12 +4039,20 @@ export class PipelineRunner {
 
   private async stepAudioMix(project: Project, paths: WorkspacePaths, signal: AbortSignal): Promise<void> {
     throwIfCancelled(signal);
+    // A failed/cancelled rebuild must not present a previous attempt's completed report as current.
+    const qcStartedAt = new Date().toISOString();
+    const qcWrite = async (data: Record<string, unknown>): Promise<void> => {
+      try { await writeJsonAtomic(paths.audioQcJson, { version: QC_VERSION, startedAt: qcStartedAt, ...data }); }
+      catch { this.deps.logger.warn('Audio QC: could not update audio_qc.json; do not use a report from an earlier mix.'); }
+    };
+    await qcWrite({ status: 'pending', finalMix: { status: 'not-measured' } });
     // Song lines (songs/songLines.ts): no clip of theirs plays, the original
     // plays in their windows; a clip not made yet for lines split off a song's
     // unit is silent until re-voiced instead of failing the mix.
+    const qcGroups = await readGroups(paths.synthesisGroupsJson);
     const songs = await songMixPlan(
       await this.readAligned(paths.translatedAlignedJson),
-      await readGroups(paths.synthesisGroupsJson),
+      qcGroups,
       await readSegments(paths.translatedJson).catch(() => [] as TranscriptSegment[]),
       fileExistsNonEmpty,
     );
@@ -4166,6 +4175,25 @@ export class PipelineRunner {
     const voiceWindows = voiceWindowsOf(
       timelineSegments.map((s) => ({ startMs: s.startMs, playedMs: (s.durationMs ?? 0) / (s.speedRatio > 0 ? s.speedRatio : 1) })),
     );
+    // Read only the completed TTS timeline: it already contains the actual trimming,
+    // native rate, time stretch, fades and placement. Never feed a mixed soundtrack to F0.
+    let qc: Record<string, unknown> = { status: 'unavailable', reason: 'stem measurement unavailable', mixFingerprint: fingerprint };
+    try {
+      const [source, sourceVad] = await Promise.all([
+        readSegments(paths.sourceJson).catch(() => [] as TranscriptSegment[]),
+        cachedQcVad(paths.original16kMonoWav, paths.speechRegionsJson),
+      ]);
+      const report = await measureDubQc({
+        stem: paths.ttsFullWav, aligned, groups: qcGroups, source, sourceVad,
+        targetLanguage: project.settings.targetLanguage, isolatedSource: originalVocals, signal,
+        greetings: (greeting?.clips ?? []).map(c => ({ startMs: c.startMs, endMs: c.startMs+(c.durationMs ?? 0) })),
+      });
+      const n = (report.coverage.statuses.measured ?? 0) + (report.coverage.statuses.quiet ?? 0);
+      qc = { status: n && n === aligned.length ? 'measured' : 'partial', mixFingerprint: fingerprint, ...report };
+      this.deps.logger.info(`Audio QC: measured ${n}/${aligned.length} final dubbed group window(s); diagnostic only.`);
+    } catch { throwIfCancelled(signal); this.deps.logger.warn('Audio QC: could not measure the narration stem; export will continue.'); }
+    throwIfCancelled(signal);
+    await qcWrite({ ...qc, finalMix: { status: 'awaiting-mix' } });
     const targetLufs = outputLoudnessLufs(project.settings.outputLoudness);
     this.deps.logger.info(
       `Mixing TTS track (original audio: ${mode}${duck && includeBackground ? `, ${Math.abs(duckDepthDb)} dB lower under ${voiceWindows.length} stretch(es) of voice` : ''}; the video at ${targetLufs} LUFS)...`,
@@ -4197,6 +4225,9 @@ export class PipelineRunner {
       signal,
     );
     await writeMixFingerprint(paths.finalMixInputsJson, fingerprint);
+    const finalMix = await optionalMixQc(paths.finalMixWav, totalDurationMs, signal);
+    throwIfCancelled(signal);
+    await qcWrite({ ...qc, finishedAt: new Date().toISOString(), finalMix });
     this.deps.logger.info('Audio mix complete (final_mix.wav).');
   }
 

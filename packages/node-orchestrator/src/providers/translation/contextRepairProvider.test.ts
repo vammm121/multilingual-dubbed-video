@@ -90,6 +90,17 @@ describe('ContextRepairTranslationProvider', () => {
     expect(result.segments.find((s) => s.id === 'seg_0002')?.translatedText).toBe('draft:line 1');
   });
 
+  it('passes narration mode and the supplied pace into the local repair prompt', async () => {
+    const chat = fakeChat(() => '{"segments":[{"id":"seg_0001","text":"Trời mưa."}]}');
+    const provider = new ContextRepairTranslationProvider({ draft: fakeDraft(), chat });
+    await provider.translateSegments({ sourceLanguage: 'en', targetLanguage: 'vi', continuousNarration: true, speechRate: 3,
+      segments: [seg('seg_0001', 'It is raining.', 0, 2000)], documentContext: { tone: 'neutral' } });
+    expect(chat.calls[0]!.user).toContain('about 6 syllables');
+    expect(chat.calls[0]!.user).toContain('advisory');
+    expect(chat.calls[0]!.user).toContain('Tone/register for this video: neutral');
+    expect(chat.calls[0]!.user).not.toContain('never more');
+  });
+
   it('uses a provided character sheet verbatim (no analysis call)', async () => {
     const chat = fakeChat(() => '{"segments":[]}');
     const provider = new ContextRepairTranslationProvider({ draft: fakeDraft(), chat });

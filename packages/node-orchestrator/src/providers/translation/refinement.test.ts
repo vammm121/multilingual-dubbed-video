@@ -9,6 +9,7 @@ import {
   reviewBatchKey,
   reviewTranslations,
   type ReviewChat,
+  type ReviewedBatch,
 } from './refinement.js';
 import type { PromptSegment } from './llmTranslationProvider.js';
 
@@ -35,12 +36,12 @@ describe('buildReviewPrompt', () => {
     expect(prompt).toContain('a negation dropped or reversed');
     expect(prompt).toContain('never move words, names or meaning from one segment into another');
     expect(prompt).toMatch(/\[length: about \d+ syllables \(âm tiết\), at least \d+, never more than \d+\]/);
-    expect(prompt).not.toContain('previous reply was not valid JSON');
+    expect(prompt).not.toContain('previous reply did not contain usable rows');
   });
 
   it('insists on JSON on the retry', () => {
     expect(buildReviewPrompt('zh', 'vi', batch, drafts, 'refine', undefined, { insist: true })).toContain(
-      'previous reply was not valid JSON',
+      'previous reply did not contain usable rows',
     );
   });
 });
@@ -145,6 +146,46 @@ describe('reviewTranslations', () => {
       },
     };
   }
+
+  it('applies narration pacing in both the prompt and the decision but still rejects a source echo', async () => {
+    const lines = [{ id: 'a', sourceText: 'Is the library still open?', startMs: 0, endMs: 500, speakerId: 'speaker_A' }];
+    const draftById = new Map([['a', 'Còn mở không?']]);
+    const options = { sourceLanguage: 'en', targetLanguage: 'vi', segments: lines, draftById, mode: 'refine' as const,
+      documentContext: { tone: 'formal' as const, pronounGuide: 'Student to librarian: use a polite form.' } };
+    const proposed = 'Thư viện bây giờ vẫn còn mở cửa không ạ?';
+    const response = (text: string) => JSON.stringify({ segments: [{ id: 'a', text }] });
+    const narrator = chat([response(proposed)]);
+    const out = await reviewTranslations({ ...options, continuousNarration: true }, narrator);
+    expect(out.changedIds).toEqual(['a']);
+    expect(narrator.prompts[0]).toContain('Tone/register for this video: formal');
+    expect(narrator.prompts[0]).toContain('Student to librarian');
+    expect(narrator.prompts[0]).toContain('not necessarily the character being quoted');
+    expect(narrator.prompts[0]).toContain('advisory');
+    expect(narrator.prompts[0]).not.toContain('never more');
+    const dialogue = await reviewTranslations(options, chat([response(proposed)]));
+    expect(dialogue.rejected[0]?.reason).toContain('longer than');
+    const echo = await reviewTranslations({ ...options, continuousNarration: true }, chat([response(lines[0]!.sourceText)]));
+    expect(echo.changedIds).toEqual([]);
+    expect(echo.rejected[0]?.reason).toContain('echoes');
+  });
+
+  it('keeps useful partial rows, records unreviewed IDs and preserves that coverage on resume', async () => {
+    const lines = [
+      { id: 'a', sourceText: 'Good morning.' }, { id: 'b', sourceText: 'The cafe is open.' }, { id: 'c', sourceText: 'Tea?' },
+    ];
+    const draftById = new Map([['a', 'Chào buổi sáng.'], ['b', 'Quán mở cửa.'], ['c', 'Trà nhé?']]);
+    const input = { sourceLanguage: 'en', targetLanguage: 'vi', segments: lines, draftById, mode: 'refine' as const };
+    const saved: ReviewedBatch[] = [];
+    const reply = JSON.stringify({ segments: [null, { id: 'a', text: 'Chào bạn.' }, { id: 'a', text: '' }, { id: 'c', text: '  ' }, { id: 'other', text: 'Ngoài danh sách.' }] });
+    const first = await reviewTranslations({ ...input, onBatch: (batch) => saved.push(batch) }, chat([reply]));
+    expect(first.unreviewedIds).toEqual(['b', 'c']);
+    expect(first.segments.map((s) => s.translatedText)).toEqual(['Chào bạn.', 'Quán mở cửa.', 'Trà nhé?']);
+    const noCalls = chat([]);
+    const resumed = await reviewTranslations({ ...input, resume: new Map(saved.map((b) => [reviewBatchKey(b.ids), b])) }, noCalls);
+    expect(noCalls.prompts).toEqual([]);
+    expect(resumed.unreviewedIds).toEqual(first.unreviewedIds);
+    expect(resumed.changes).toEqual(first.changes);
+  });
 
   it('reports progress and each finished batch, then a resumed run sends only the batches not done', async () => {
     const reply = (ids: string[], texts: Record<string, string>) =>

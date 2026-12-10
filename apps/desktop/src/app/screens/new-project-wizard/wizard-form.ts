@@ -209,11 +209,12 @@ export function voiceFromVideoEngines<E extends CloneEngineLike>(engines: readon
  * English, Japanese, Korean…), else one that speaks it (to be installed),
  * else the first offered (its availability then says "language").
  */
-export function pickVoiceFromVideoEngine<E extends CloneEngineLike>(engines: readonly E[], targetLanguage: string): E | null {
+export function pickVoiceFromVideoEngine<E extends CloneEngineLike>(engines: readonly E[], targetLanguage: string, preferred?: string): E | null {
   const offered = voiceFromVideoEngines(engines);
   const base = (targetLanguage.split('-')[0] ?? '').toLowerCase();
   const speaks = (e: E): boolean => e.languages.includes(base);
-  return offered.find((e) => speaks(e) && e.installed) ?? offered.find(speaks) ?? offered[0] ?? null;
+  return offered.find((e) => e.id === preferred && speaks(e)) ??
+    offered.find((e) => speaks(e) && e.installed) ?? offered.find(speaks) ?? offered[0] ?? null;
 }
 
 export function voiceFromVideoAvailability(
@@ -221,10 +222,9 @@ export function voiceFromVideoAvailability(
   targetLanguage: string,
 ): VoiceFromVideoAvailability {
   if (!engine?.available) return 'hidden';
-  if (!engine.installed) return 'install';
   const base = (targetLanguage.split('-')[0] ?? '').toLowerCase();
   if (!engine.languages.includes(base)) return 'language';
-  return 'ready';
+  return engine.installed ? 'ready' : 'install';
 }
 
 /**

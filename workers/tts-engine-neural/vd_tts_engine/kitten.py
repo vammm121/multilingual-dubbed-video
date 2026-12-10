@@ -60,9 +60,31 @@ class KittenEngine:
     def device_name(self) -> None:
         return None
 
+    @staticmethod
+    def _cache_dir() -> str | None:
+        return os.environ.get("HF_HOME") or os.environ.get("VD_MODEL_CACHE")
+
+    @classmethod
+    def _cached_snapshot_dir(cls, cache_dir: str | None = None) -> Path | None:
+        """Return a local Hugging Face snapshot directory for MODEL_ID when already cached."""
+        root = cache_dir if cache_dir is not None else cls._cache_dir()
+        if not root:
+            return None
+        repo_dir = f"models--{MODEL_ID.replace('/', '--')}"
+        base = Path(root)
+        for candidate in (base / repo_dir / "snapshots", base / "hub" / repo_dir / "snapshots"):
+            if not candidate.is_dir():
+                continue
+            for snap in candidate.iterdir():
+                if snap.is_dir() and (snap / "config.json").is_file():
+                    return snap
+        return None
+
     @property
     def device_note(self) -> str:
-        return "KittenTTS 2 voice cloning runs on CPU; first load downloads the 1.7B model."
+        if self._backend is not None or self._cached_snapshot_dir() is not None:
+            return "KittenTTS 2 runs on CPU from local cache (1.7B model)."
+        return "KittenTTS 2 runs on CPU; first load downloads the 1.7B model."
 
     @property
     def load_error(self) -> str | None:
@@ -95,10 +117,25 @@ class KittenEngine:
                 raise EngineUnavailable("kittenml is not installed in this engine pack.")
             from kittenml import KittenTTS  # noqa: PLC0415
 
-            cache_dir = os.environ.get("HF_HOME") or os.environ.get("VD_MODEL_CACHE")
+            cache_dir = self._cache_dir()
             kwargs: dict[str, Any] = {"backend": "torch", "device": "cpu"}
             if cache_dir:
                 kwargs["cache_dir"] = cache_dir
+
+            if self._cached_snapshot_dir(cache_dir) is not None:
+                prev_offline = os.environ.get("HF_HUB_OFFLINE")
+                os.environ["HF_HUB_OFFLINE"] = "1"
+                try:
+                    self._backend = KittenTTS(MODEL_ID, **kwargs)
+                    return
+                except Exception as exc:  # noqa: BLE001 - fall back to online download if cache is partial
+                    logger.warning("KittenTTS offline cache load failed (%s); retrying online.", exc)
+                finally:
+                    if prev_offline is None:
+                        os.environ.pop("HF_HUB_OFFLINE", None)
+                    else:
+                        os.environ["HF_HUB_OFFLINE"] = prev_offline
+
             self._backend = KittenTTS(MODEL_ID, **kwargs)
 
     @staticmethod

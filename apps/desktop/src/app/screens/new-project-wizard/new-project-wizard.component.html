@@ -216,6 +216,16 @@
             />
             <span>{{ 'wizard.voice-from-video.label' | translate }}</span>
           </label>
+          @if (compatibleCloneEngines().length > 1) {
+            <label class="field">
+              <span>{{ 'voice-clone.engine-label' | translate }}</span>
+              <select name="voiceFromVideoEngine" [ngModel]="cloneEngine()?.id" (ngModelChange)="preferredCloneEngine.set($event)">
+                @for (engine of compatibleCloneEngines(); track engine.id) {
+                  <option [value]="engine.id">{{ engine.label }}</option>
+                }
+              </select>
+            </label>
+          }
           <p class="hint muted">{{ 'wizard.voice-from-video.hint' | translate: { engine: cloneEngineLabel() } }}</p>
           @switch (voiceFromVideoAvailability()) {
             @case ('hidden') {

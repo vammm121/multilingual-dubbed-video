@@ -19,6 +19,7 @@ import type {
   TtsResult,
 } from '@videodubber/shared';
 import { PipelineRunner } from './runner.js';
+import { QUALITY_CUES, QUALITY_LOCKED_TEXT, QUALITY_RAIN_REVIEW, QUALITY_SHEET } from '../test/dubbingQualityFixture.js';
 import { ProjectStore } from '../workspace/projectStore.js';
 import { EventBusRegistry } from '../events.js';
 import { ProjectLogger } from '../logging.js';
@@ -103,7 +104,7 @@ function syllableTts(): TtsProvider {
 /** The built-in chat engine: answers analysis, repair and review prompts. */
 function chatEngine(
   events: string[],
-  answer: { analysis?: string; repair?: (id: string, prompt: string) => string; review?: (id: string) => string },
+  answer: { analysis?: string; repair?: (id: string, prompt: string) => string; review?: (id: string, prompt: string) => string },
 ): TranslationProvider {
   return {
     id: 'llama-cpp-chat',
@@ -121,13 +122,18 @@ function chatEngine(
       const ids = [...user.matchAll(/^(seg_\d{4})/gm)].map((m) => m[1]!);
       const repairing = user.includes('failed an automatic check');
       events.push(repairing ? (user.includes('A first fix of these lines still failed') ? 'repair-again' : 'repair') : 'review');
-      const reply = (id: string): string => (repairing ? answer.repair?.(id, user) : answer.review?.(id)) ?? '';
+      const reply = (id: string): string => (repairing ? answer.repair?.(id, user) : answer.review?.(id, user)) ?? '';
       return JSON.stringify({ segments: ids.map((id) => ({ id, text: reply(id) })) });
     },
   } as TranslationProvider;
 }
 
-async function setup(settings: Parameters<typeof defaultSettings>[0], register: (r: ProviderRegistry) => void, voiceRates?: VoiceRateBook) {
+async function setup(
+  settings: Parameters<typeof defaultSettings>[0],
+  register: (r: ProviderRegistry) => void,
+  voiceRates?: VoiceRateBook,
+  source: TranscriptSegment[] = sttSegments(),
+) {
   const video = await writeDummyVideo(tmp);
   const project = await store.createProject(
     createProjectInput(video, {
@@ -137,7 +143,7 @@ async function setup(settings: Parameters<typeof defaultSettings>[0], register: 
   const paths = store.paths(project.id);
   const events: string[] = [];
   const inputs: TranslationInput[] = [];
-  const registry = fakeRegistry(new FakeSttProvider(sttSegments()), lineByLineTranslator(events, inputs), syllableTts());
+  const registry = fakeRegistry(new FakeSttProvider(source), lineByLineTranslator(events, inputs), syllableTts());
   register(registry);
   const bus = buses.get(project.id);
   const runner = new PipelineRunner({
@@ -321,6 +327,69 @@ describe('before voicing — lines that still fail the checks (claude-dubber H7)
 });
 
 describe('refine step — audit trail', () => {
+  it.each([true, false])('keeps cue meaning, coverage and locks with continuous narration=%s', async (narration) => {
+    const stride = narration ? 1000 : 1700;
+    const source = makeSegments(QUALITY_CUES.map(([en], i) => [i * stride, i * stride + 900, en]));
+    const drafts = new Map(source.map((s, i) => [s.id, QUALITY_CUES[i]![1]]));
+    const prompts = new Set<string>();
+    const translationInputs: TranslationInput[] = [];
+    const events: string[] = [];
+    const { project, runner, paths } = await setup(
+      { sourceLanguage: 'en', refineProviderId: 'llama-cpp-chat', reviewBeforeSynthesis: true },
+      (r) => {
+        r.registerTranslation({
+          id: 'llama-cpp', displayName: 'Synthetic translator', isLocal: true,
+          async translateSegments(input: TranslationInput) {
+            translationInputs.push(input);
+            return { segments: input.segments.map(({ id }) => ({ id, translatedText: drafts.get(id)! })) };
+          },
+        } as TranslationProvider);
+        r.registerTranslation(chatEngine(events, {
+          analysis: JSON.stringify(QUALITY_SHEET),
+          review: (id, prompt) => {
+            prompts.add(prompt);
+            if (id === 'seg_0001') return QUALITY_RAIN_REVIEW;
+            if (id === 'seg_0010') return ''; // partial reply, not a second request
+            return drafts.get(id)!;
+          },
+        }) as never);
+      },
+      undefined,
+      source.map((s) => ({ ...s, speakerId: 'speaker_A' })),
+    );
+    await run(runner, project);
+    expect(Boolean((translationInputs[0] as { continuousNarration?: boolean }).continuousNarration)).toBe(narration);
+    expect(prompts.size).toBeGreaterThan(0);
+    for (const prompt of prompts) {
+      if (narration) {
+        expect(prompt).toContain('not a per-cue limit');
+        expect(prompt).not.toMatch(/at least \d|never more/i);
+      } else {
+        expect(prompt).toContain('never more');
+        expect(prompt).not.toContain('not a per-cue limit');
+      }
+      expect(prompt).toContain('not necessarily the character being quoted');
+      expect(prompt).toContain('Student to teacher');
+    }
+    expect(await readJson(paths.refineReportJson)).toMatchObject({
+      requested: 12, reviewed: 11, changed: narration ? 1 : 0, unreviewedIds: ['seg_0010'],
+    });
+    const translated = await segmentsOf(paths.translatedJson);
+    expect(translated.map((s) => s.translatedText)).toEqual(
+      QUALITY_CUES.map(([, draft], i) => (i === 0 && narration ? QUALITY_RAIN_REVIEW : draft)),
+    );
+    // An editor locks a different, valid rendering. A new review must not overwrite it.
+    const edited = translated.map((s) => s.id === 'seg_0011' ? { ...s, translatedText: QUALITY_LOCKED_TEXT, locked: true } : s);
+    await fsp.writeFile(paths.translatedJson, JSON.stringify({ segments: edited }), 'utf8');
+    events.length = 0;
+    await runner.run(await store.getProject(project.id), { retryFromStep: 'refine', signal: new AbortController().signal });
+    expect((await segmentsOf(paths.translatedJson)).find((s) => s.id === 'seg_0011')).toMatchObject({
+      translatedText: QUALITY_LOCKED_TEXT, locked: true,
+    });
+    expect(await readJson(paths.refineReportJson)).toMatchObject({ requested: 12, reviewed: 11, lockedKept: 1 });
+    expect(events.filter((e) => e === 'review')).toHaveLength(2); // 8+4 local batch size, no partial retry
+  });
+
   it('saves the pre-review draft and records every change with before/after (no cap)', async () => {
     const events: string[] = [];
     const { project, paths, runner } = await setup({ refineProviderId: 'llama-cpp-chat' }, (r) =>
@@ -341,12 +410,19 @@ describe('refine step — audit trail', () => {
     expect(final.find((s) => s.id === 'seg_0004')!.translatedText).toBe('Câu số 04 ạ');
 
     const report = await readJson<{
+      requested: number;
+      reviewed: number;
+      unreviewedIds: string[];
       changed: number;
       changedIds: string[];
       changes: { id: string; before: string; after: string }[];
       rejected: { id: string; reason: string }[];
       draft: string;
     }>(paths.refineReportJson);
+    expect(report.requested).toBe(10);
+    expect(report.reviewed).toBe(2); // a returned but rejected proposal still counts as reviewed
+    expect(report.unreviewedIds).toHaveLength(8);
+    expect(report.unreviewedIds).toContain('seg_0001');
     expect(report.changedIds).toEqual(['seg_0003']);
     expect(report.changes).toEqual([{ id: 'seg_0003', source: '你干什么', before: 'Câu số 03 ạ', after: 'Ngươi làm gì vậy?' }]);
     expect(report.rejected).toEqual([expect.objectContaining({ id: 'seg_0004', reason: expect.stringContaining('fails line checks') })]);

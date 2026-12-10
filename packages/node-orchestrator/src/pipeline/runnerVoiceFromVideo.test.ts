@@ -82,11 +82,11 @@ function tts(id: string, events: string[]): TtsProvider {
   };
 }
 
-function profileFor(projectId: string): VoiceProfile {
+function profileFor(projectId: string, engine: VoiceProfile['engine'] = 'vieneu'): VoiceProfile {
   return {
     id: `vp_${projectId}.0a1b2c3d`,
     name: 'Giọng người trong video',
-    engine: 'vieneu',
+    engine,
     scope: { kind: 'project', projectId },
     source: { kind: 'project-speaker' },
   } as unknown as VoiceProfile;
@@ -109,6 +109,7 @@ async function build(
   const events: string[] = [];
   const registry = fakeRegistry(new FakeSttProvider(makeSegments([[0, 3000, 'Hello there']])), new FakeTranslationProvider(), tts('piper-local', events));
   registry.registerTts(tts('vieneu-tts', events) as never);
+  registry.registerTts(tts('kittentts', events) as never);
   const book = new FileVoiceRateBook(path.join(tmp, 'voice_rates.json'));
   const bus = buses.get(project.id);
   const run = async (opts: { retryFromStep?: 'translation'; signal?: AbortSignal } = {}): Promise<void> => {
@@ -167,6 +168,23 @@ describe('the voice of the person in the video (settings.voiceFromVideo)', () =>
     await b.run();
     await b.run({ retryFromStep: 'translation' });
     expect(b.events.filter((e) => e === 'clone')).toHaveLength(1);
+  });
+
+  it('calibrates the selected KittenTTS clone in Korean before dubbing', async () => {
+    const b = await build({ targetLanguage: 'ko-KR', voiceFromVideo: { ...TICKED, engine: 'kittentts' } }, async (p) => {
+      expect(p.settings.voiceFromVideo?.engine).toBe('kittentts');
+      return profileFor(p.id, 'kittentts');
+    });
+    await b.run();
+    const voiceId = profileFor(b.project.id).id;
+    const clone = b.events.indexOf('clone');
+    const calibration = b.events.findIndex((e) => e.startsWith(`tts:kittentts:${voiceId}:seg_9001`));
+    const dub = b.events.findIndex((e) => e.startsWith(`tts:kittentts:${voiceId}:seg_0001`));
+    expect(clone).toBeGreaterThanOrEqual(0);
+    expect(calibration).toBeGreaterThan(clone);
+    expect(dub).toBeGreaterThan(calibration);
+    expect(await b.book.calibration(voiceRateKey('kittentts', voiceId, 'ko-KR'))).toBeDefined();
+    expect((await store.getProject(b.project.id)).settings.ttsProviderId).toBe('kittentts');
   });
 
   it('a voice that cannot be made is a warning, and the voice chosen in New project dubs it', async () => {

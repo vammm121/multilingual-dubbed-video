@@ -16,6 +16,27 @@ function seg(generatedDurationMs: number, startMs = 0, endMs = 1000): AlignInput
   return { segmentId: 'seg_0001', startMs, endMs, audioPath: '/tmp/seg_0001.wav', generatedDurationMs };
 }
 
+describe('narration pause and contention policy', () => {
+  const narration = { ...SETTINGS, preserveNarrationPauses: true };
+
+  it('leaves the full tail pause anchored at the source cue, even with an explicit slowdown floor', () => {
+    const [a] = alignSegments([seg(1100, 500, 2500)], { ...narration, minSpeedRatio: 0.8 }, 3200);
+    expect(a).toMatchObject({ startMs: 500, speedRatio: 1, placedDurationMs: 1100, status: 'ok' });
+    expect(2500 - (a!.startMs + a!.placedDurationMs)).toBe(900);
+  });
+
+  it('borrows a real 700 ms gap without rushing a 2200 ms read in a 2000 ms cue', () => {
+    const [a] = alignSegments([seg(2200, 0, 2000), seg(1000, 2700, 3700)], narration);
+    expect(a).toMatchObject({ startMs: 0, placedDurationMs: 2200, speedRatio: 1, status: 'ok' });
+  });
+
+  it('does not mistake an overlapping subtitle window for free time before the next voice', () => {
+    const [a] = alignSegments([seg(2400, 0, 2500), seg(800, 1800, 2800)], narration);
+    expect(a).toMatchObject({ startMs: 0, status: 'timing-conflict', speedRatio: 1.15 });
+    expect(a!.overflowMs).toBeGreaterThan(0);
+  });
+});
+
 describe('alignSegment', () => {
   it('places a fitting segment at natural speed (status ok)', () => {
     // 98 % of the line: inside UNDERFILL_TOLERANCE, so not slowed.

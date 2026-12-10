@@ -20,7 +20,7 @@
  *
  * This module is PURE (no I/O) so it is trivially unit-testable.
  */
-import { voiceForLine } from '@videodubber/shared';
+import { voiceForLine, type TranscriptSegment } from '@videodubber/shared';
 
 /** Minimal per-segment input the planner needs. */
 export interface GroupableSegmentInput {
@@ -370,6 +370,13 @@ export const DEFAULT_NARRATION_MAX_GROUP_DRIFT_MS = 1_800;
 /** Env-overridable narration drift cap (VD_TTS_NARRATION_MAX_DRIFT_MS). */
 export function narrationMaxGroupDriftMs(): number {
   return envInt('VD_TTS_NARRATION_MAX_DRIFT_MS', DEFAULT_NARRATION_MAX_GROUP_DRIFT_MS);
+}
+
+/** The same source cues classify translation, review and post-TTS fitting, including editor retries. */
+export function isNarratedTranscript(segments: readonly TranscriptSegment[]): boolean {
+  return isContinuousNarration(segments.map(({ id, startMs, endMs, sourceText, speakerId }) => ({
+    id, startMs, endMs, text: sourceText, ...(speakerId ? { speakerId } : {}),
+  })));
 }
 
 /** Detect many same-speaker cues that form one continuous narration. */

@@ -37,6 +37,8 @@ import {
   isSceneBreak,
   MIN_SEGMENTS_FOR_ANALYSIS,
   planContextBatches,
+  SPOKEN_DUB_STYLE,
+  VOICE_LABEL_GUIDE,
   translationContextEnabled,
   type RollingPair,
   type TranslationAnalysis,
@@ -300,15 +302,13 @@ export function buildTranslationPrompt(
   const tName = languageName(targetLanguage);
   const list = segments
     .map((s) => {
-      // Narration gets a length too, without the ceiling: its timing is
-      // advisory (adjacent lines are paced together), but a passage written
-      // with no length at all came out ~28 % shorter than the speaker
-      // (168 vs ElevenLabs' 215 syllables on the 2026-12-07 short).
+      // Adjacent narration cues share pacing; a per-cue target is guidance,
+      // not a requirement to stretch a short thought or cut a long one.
       const budget = segmentFitBudget(s, targetLanguage, opts?.perSecond);
       const windowMs = s.fitMs ?? (s.endMs ?? 0) - (s.startMs ?? 0);
       const hint =
         budget !== undefined
-          ? `  [spoken window: ${(windowMs / 1000).toFixed(1)}s; length: ${budgetPhrase(budget, targetLanguage, opts?.continuousNarration ? { ceiling: false } : {})}]`
+          ? `  [spoken window: ${(windowMs / 1000).toFixed(1)}s; length: ${budgetPhrase(budget, targetLanguage, { advisory: opts?.continuousNarration })}]`
           : '';
       // Collapse any internal line breaks so each segment stays on one line of
       // the numbered list the model reads.
@@ -335,21 +335,22 @@ export function buildTranslationPrompt(
           '- This is continuous narration: adjacent segments are pieces of one flowing passage, not independent short dialogue turns.',
           '- Preserve the FULL meaning and all concrete details of every segment, including causes, actions, quantities, sequence, and consequences. Do not summarize, omit, or shorten an idea just to fit an individual cue.',
           '- The timestamps are advisory subtitle boundaries for this narration. Write a natural, complete target-language passage; later dubbing groups will pace the adjacent lines together.',
-          '- The voice must fill the time the narrator spoke: when a length is given ("about N, at least L"), aim for about N and never write fewer than L. Reach it the way a native storyteller SAYS it — full phrasing, classifiers, pronouns and the small spoken words of the language — never by adding facts, opinions or content the source does not have.',
+          '- Use the length targets as pacing hints across the passage, not word quotas for each cue. Do not pad a short, complete idea or drop a detail to match a number.',
         ]
       : [
           '- These are spoken dialogue lines for dubbing: each one is performed by a voice in the time the original speaker took. Write it the way a native speaker would SAY it — natural and complete, no filler.',
           '- When a length is given ("about N, at least L, never more than M"), aim for about N, never exceed M and never write fewer than L — while keeping the FULL meaning. Do not drop content to get below N; a line that keeps its meaning at N beats a shorter one that loses it. A line under L leaves the voice silent before the next line: say it more fully (natural spoken phrasing), never add content.',
         ]),
-    '- Translate whole sentences: when a sentence of the source runs over two segments, split your sentence at the matching clause so each segment reads and sounds complete on its own — never end a segment on a word that only makes sense with the next one (a dangling "and", "but", "the whole", "is").',
+    '- Translate whole sentences in context, but keep each cue’s own facts and meaning in its matching ID. Use a natural clause break where possible. If the source thought spans cues, let the next cue complete it; do not move, duplicate or invent content just to make both cues sound complete.',
     `- ${ASR_SOURCE_NOTE}`,
     '- Preserve names, numbers, and the tone of the original.',
+    `- ${SPOKEN_DUB_STYLE}`,
     `- EVERY segment must be rendered in ${tName} — never return a line unchanged and never leave source-script characters in the output. Render names with the target language's convention (e.g. Chinese names into Sino-Vietnamese when translating into Vietnamese: 唐三藏 → Đường Tam Tạng — never pinyin like "Tang Sanzang"). When the context lists a name as "target form (source form)", use ONLY the target form in the spoken line — never copy the parenthesized source form.`,
     ...(/^vi\b/i.test(targetLanguage) ? [`- ${viEstablishedNamesRule()}`] : []),
     '- Keep pronouns and terms of address consistent with the context and across ALL segments: pick the forms the speaker relationships call for (e.g. Vietnamese xưng hô — thầy/cô, anh/chị, em, bạn, con — not a generic default) and never switch mid-conversation.',
     ...(hasSpeakers
       ? [
-          '- A name in parentheses after a segment id is WHO SPEAKS that line. Use it to keep each speaker\'s register and self-reference stable across the whole video, and to address the other speakers consistently. Never write the speaker tag into the translated text.',
+          `- ${VOICE_LABEL_GUIDE}`,
         ]
       : []),
     '- Use the same terminology for the same things across segments.',
@@ -527,7 +528,7 @@ export function buildRawTranslationPrompt(
       ? ` Aim for ${budgetPhrase(budget, targetLanguage)}, so it fits the spoken dubbing timing, and keep the full meaning.`
       : '';
   const narrationFit =
-    budget !== undefined ? ` Aim for ${budgetPhrase(budget, targetLanguage, { ceiling: false })}, so the voice fills the narrator's time.` : '';
+    budget !== undefined ? ` The rough pacing target for this cue is ${budgetPhrase(budget, targetLanguage, { advisory: true })}; adjacent cues are timed together. Do not pad or truncate this cue.` : '';
   const text = segment.sourceText.replace(/\r\n?/g, '\n').trim();
   return (
     `You are a professional ${sName} (${sourceLanguage}) to ${tName} (${targetLanguage}) translator. ` +
@@ -654,9 +655,12 @@ export function parseTranslationReply(reply: string): Map<string, string> {
     | { segments?: { id?: unknown; text?: unknown }[] }
     | undefined;
   const out = new Map<string, string>();
-  for (const seg of parsed?.segments ?? []) {
-    if (typeof seg.id === 'string' && typeof seg.text === 'string') {
-      out.set(seg.id, sanitizeTranslatedLine(seg.text));
+  if (!Array.isArray(parsed?.segments)) return out;
+  for (const seg of parsed.segments) {
+    if (seg && typeof seg.id === 'string' && typeof seg.text === 'string') {
+      const text = sanitizeTranslatedLine(seg.text);
+      // A stray empty duplicate must not erase an earlier usable row.
+      if (text || !out.has(seg.id)) out.set(seg.id, text);
     }
   }
   return out;

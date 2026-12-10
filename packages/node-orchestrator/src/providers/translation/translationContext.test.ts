@@ -432,29 +432,32 @@ describe('speech budgets (duration-aware, target-language units)', () => {
     expect(prompt).toContain('[spoken window: 3.5s; length: about 12 syllables (âm tiết), at least 10, never more than 14]');
   });
 
-  it('uses full-meaning narration instructions with a length floor but no per-cue ceiling', () => {
+  it('uses full-meaning narration with a pace target rather than a per-cue quota', () => {
     const prompt = buildTranslationPrompt(
       'en',
       'vi',
-      [seg('seg_0001', 0, 1000, 'The army is approaching because the bridge is broken.')],
+      [seg('seg_0001', 0, 1000, 'The bus is late because the bridge is closed.')],
       undefined,
       { perSecond: 3.5, continuousNarration: true },
     );
     expect(prompt).toContain('continuous narration');
     expect(prompt).toContain('causes, actions, quantities, sequence, and consequences');
-    // 1 s at 3.5/s: about 4, at least 3 — and no ceiling (narration lines are paced together).
-    expect(prompt).toContain('length: about 4 syllables (âm tiết), at least 3]');
+    // 1 s at 3.5/s: about 4; adjacent narration lines are paced together.
+    expect(prompt).toContain('length: about 4 syllables (âm tiết) (advisory)]');
     expect(prompt).not.toContain('never more than');
-    expect(prompt).toContain('never write fewer than L');
-    expect(prompt).toContain('Translate whole sentences');
+    expect(prompt).not.toContain('at least');
+    expect(prompt).toContain('not word quotas');
+    expect(prompt).toContain('keep each cue’s own facts and meaning in its matching ID');
 
-    const raw = buildRawTranslationPrompt('en', 'vi', seg('seg_0001', 0, 1000, 'The army is approaching.'), {
+    const raw = buildRawTranslationPrompt('en', 'vi', seg('seg_0001', 0, 1000, 'The bus is late.'), {
       perSecond: 3.5,
       continuousNarration: true,
     });
     expect(raw).toContain('continuous narration');
     expect(raw).toContain('preserve its full meaning');
-    expect(raw).toContain("Aim for about 4 syllables (âm tiết), at least 3, so the voice fills the narrator's time.");
+    expect(raw).toContain('rough pacing target for this cue is about 4 syllables (âm tiết) (advisory)');
+    expect(raw).toContain('adjacent cues are timed together');
+    expect(raw).toMatch(/do not pad or truncate/i);
     expect(raw).not.toContain('never more than');
   });
 

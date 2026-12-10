@@ -98,3 +98,14 @@ def test_app_allows_cloned_voice_ref_for_target_language(tmp_path: Path, monkeyp
     assert len(fake.calls) == 1
     assert "reference" in fake.calls[0]
 
+
+def test_device_note_reflects_local_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HF_HOME", str(tmp_path))
+    engine = KittenEngine()
+    assert "first load downloads" in engine.device_note
+
+    snap = tmp_path / "models--KittenML--kitten-tts-2" / "snapshots" / "abc123"
+    snap.mkdir(parents=True)
+    (snap / "config.json").write_text("{}", encoding="utf-8")
+    assert "local cache" in engine.device_note
+

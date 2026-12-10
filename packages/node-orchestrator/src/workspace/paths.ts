@@ -34,6 +34,8 @@ export interface WorkspacePaths {
   readonly original16kMonoWav: string;
   readonly ttsSegmentsDir: string;
   readonly ttsFullWav: string;
+  /** Measurement-only diagnostics for the final voice timeline of this mix attempt. */
+  readonly audioQcJson: string;
   readonly finalMixWav: string;
   /** What final_mix.wav was made from (pipeline/mixFingerprint.ts). */
   readonly finalMixInputsJson: string;
@@ -150,6 +152,7 @@ export function workspacePaths(projectsDir: string, projectId: string): Workspac
     original16kMonoWav: path.join(audioDir, 'original_16k_mono.wav'),
     ttsSegmentsDir,
     ttsFullWav: path.join(audioDir, 'tts_full.wav'),
+    audioQcJson: path.join(audioDir, 'audio_qc.json'),
     finalMixWav: path.join(audioDir, 'final_mix.wav'),
     finalMixInputsJson: path.join(audioDir, 'final_mix.inputs.json'),
     greetingPlanJson: path.join(audioDir, 'greeting_plan.json'),

@@ -38,6 +38,10 @@ export function translationContextEnabled(): boolean {
   return raw !== 'off' && raw !== '0' && raw !== 'false';
 }
 
+/** Shared by the translation and review prompts; neither rule changes the source facts. */
+export const SPOKEN_DUB_STYLE = 'Write for the ear in the target language. Preserve negation, quantities, factual attribution and the strength of the source. Keep a joke or a transition in its original register; do not invent a punchline, slang or drama.';
+export const VOICE_LABEL_GUIDE = 'The label in parentheses is WHO SPEAKS that line on the audio, not necessarily the character being quoted or addressed. One narrator may voice several roles. Apply a speaker-to-listener rule only when the wording or sheet supports that direction; otherwise keep address neutral. Never write the speaker tag into the translated text.';
+
 /** A gap this long between cues starts a new scene (discourse boundary). */
 export const SCENE_GAP_MS = 6_000;
 
@@ -358,6 +362,7 @@ export function buildAnalysisPrompt(
       : []),
     ...glossaryAsk,
     pronounAsk,
+    '- Distinguish the narrator, quoted speakers, listeners and people merely mentioned. Do not invent relationships or address pairs when the transcript does not establish them.',
     '- If a narrator refers to people in the third person, add the preferred target-language form for each important character to the cast role or synopsis notes and keep that choice consistent. Choose it from the genre, age, relationship, and target-language norms; do not hard-code or assume one form such as "hắn", "ông", or "anh" for every video.',
     '- Do not force a storytelling style onto every video: conversational wording may use natural idioms when the tone calls for it, while formal or neutral material must remain precise and restrained.',
     'No prose, no markdown fences — JSON only.',

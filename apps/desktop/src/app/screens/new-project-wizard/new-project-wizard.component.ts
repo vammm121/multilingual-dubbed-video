@@ -578,9 +578,14 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
    * them; null until asked.
    */
   protected readonly cloneEngines = signal<VoiceEngineState[] | null>(null);
+  protected readonly preferredCloneEngine = signal<string | undefined>(undefined);
+  protected readonly compatibleCloneEngines = computed(() =>
+    (this.cloneEngines() ?? []).filter((e) => voiceFromVideoAvailability(e, this.settings().targetLanguage) !== 'language')
+      .map((e) => ({ id: e.id, label: cloneEngineLabel(e.id) })),
+  );
   /** The one that would make the voice for the dub language (null: none offered). */
   protected readonly cloneEngine = computed(() =>
-    pickVoiceFromVideoEngine(this.cloneEngines() ?? [], this.settings().targetLanguage),
+    pickVoiceFromVideoEngine(this.cloneEngines() ?? [], this.settings().targetLanguage, this.preferredCloneEngine()),
   );
   /** Its name, for the hint and the install reason. */
   protected readonly cloneEngineLabel = computed(() => cloneEngineLabel(this.cloneEngine()?.id ?? 'vieneu'));
@@ -646,6 +651,7 @@ export class NewProjectWizardComponent implements OnInit, OnDestroy, LeaveWhileB
       if (this.destroyed) return;
       const kept = this.settings().voiceFromVideo;
       if (kept && !this.voiceFromVideoWanted()) {
+        this.preferredCloneEngine.set(kept.engine);
         this.voiceFromVideoWanted.set(true);
         this.voiceFromVideoAccepted.set(kept.consent.statementVersion === consent.version);
       }

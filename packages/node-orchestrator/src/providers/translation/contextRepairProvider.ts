@@ -9,8 +9,9 @@
  * shared review core in refinement.ts (character sheet, scene batches,
  * rolling window). See that module for the research backing + failure posture.
  */
-import type { TranslationInput, TranslationResult } from '@videodubber/shared';
+import type { TranslationResult } from '@videodubber/shared';
 import type { CancellableTranslationProvider } from '../types.js';
+import type { DubbingTranslationInput } from './llmTranslationProvider.js';
 import type { LocalLlmTranslationProvider } from './localLlmTranslationProvider.js';
 import { translationContextEnabled } from './translationContext.js';
 import {
@@ -45,7 +46,7 @@ export class ContextRepairTranslationProvider implements CancellableTranslationP
     if (opts.requiresEnginePack) this.requiresEnginePack = opts.requiresEnginePack;
   }
 
-  async translateSegments(input: TranslationInput, signal?: AbortSignal): Promise<TranslationResult> {
+  async translateSegments(input: DubbingTranslationInput, signal?: AbortSignal): Promise<TranslationResult> {
     // 1. Draft everything with the fast context-free engine.
     const draft = await this.opts.draft.translateSegments(input, signal);
     if (!translationContextEnabled()) return draft; // kill switch: draft only
@@ -62,6 +63,8 @@ export class ContextRepairTranslationProvider implements CancellableTranslationP
         draftById,
         documentContext: input.documentContext,
         mode: 'repair',
+        ...(input.continuousNarration ? { continuousNarration: true } : {}),
+        ...(input.speechRate !== undefined ? { perSecond: input.speechRate } : {}),
       },
       chat,
       signal,

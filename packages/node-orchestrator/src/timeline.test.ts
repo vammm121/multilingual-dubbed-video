@@ -383,6 +383,31 @@ describe('regenerate (synthesizeSingleSegment) with per-line overrides', () => {
     expect(alignment).toMatchObject({ status: 'ok', speedRatio: 1 });
   });
 
+  it('preserves short narration in both editor preview and saved re-alignment, without borrowing the next turn', async () => {
+    const video = await writeDummyVideo(tmp);
+    const project = await orchestrator.createProject(createProjectInput(video));
+    await store.saveProject({ ...project, mediaInfo: fakeMediaInfo(20_000) });
+    const paths = store.paths(project.id);
+    const phrases = ['First page.', 'Second page.', 'More rain.', 'A break.', 'Time for tea.', 'It clears.', 'Last page.', 'Home.'];
+    const segments = makeSegments(phrases.map((text, i) => [i * 2000, (i + 1) * 2000, text]))
+      .map((s) => ({ ...s, speakerId: 'speaker_A', translatedText: 'Đọc một trang.' }));
+    await fsp.writeFile(paths.translatedJson, JSON.stringify({ segments }), 'utf8');
+    const fake = new FakeTtsProvider((id) => id === 'seg_0001' ? 1100 : 3200);
+    orchestrator = new LocalJobOrchestrator({
+      config: loadConfig({ projectsDir: path.join(tmp, 'projects') }), store, bus: new EventBusRegistry(),
+      media: new FakeMediaService({ clipEdges: { leadMs: 0, tailMs: 0 } }),
+      registry: fakeRegistry(new FakeSttProvider([]), new FakeTranslationProvider(), fake),
+    });
+    const preview = await orchestrator.synthesizeSingleSegment(project.id, 'seg_0001', {});
+    expect(preview.alignment).toMatchObject({ startMs: 0, speedRatio: 1, placedDurationMs: 1100 });
+    const long = await orchestrator.synthesizeSingleSegment(project.id, 'seg_0002', {});
+    expect(long.alignment).toMatchObject({ startMs: 2000, status: 'timing-conflict' });
+    await expect(fsp.stat(paths.translatedAlignedJson)).rejects.toThrow();
+    await fsp.writeFile(paths.translatedAlignedJson, JSON.stringify([preview.alignment, long.alignment]), 'utf8');
+    const regenerated = await orchestrator.synthesizeSingleSegment(project.id, 'seg_0001', {});
+    expect(regenerated.alignment).toMatchObject({ startMs: 0, speedRatio: 1, placedDurationMs: 1100 });
+  });
+
   it('never invents a partial alignment artifact before alignment has run', async () => {
     const video = await writeDummyVideo(tmp);
     const project = await orchestrator.createProject(createProjectInput(video));

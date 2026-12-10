@@ -46,6 +46,8 @@ import {
   isSceneBreak,
   MIN_SEGMENTS_FOR_ANALYSIS,
   planContextBatches,
+  SPOKEN_DUB_STYLE,
+  VOICE_LABEL_GUIDE,
   translationContextEnabled,
   type AnalysisAttempt,
   type RollingPair,
@@ -82,7 +84,7 @@ export function buildReviewPrompt(
   draftById: ReadonlyMap<string, string>,
   mode: ReviewMode,
   context?: string,
-  opts?: { perSecond?: number; insist?: boolean },
+  opts?: { perSecond?: number; insist?: boolean; continuousNarration?: boolean },
 ): string {
   const vi = targetLanguage.split('-')[0]!.toLowerCase() === 'vi';
   const list = batch
@@ -90,7 +92,7 @@ export function buildReviewPrompt(
       const src = s.sourceText.replace(/\s*\r?\n\s*/g, ' ');
       const draft = (draftById.get(s.id) ?? '').replace(/\s*\r?\n\s*/g, ' ');
       const budget = segmentFitBudget(s, targetLanguage, opts?.perSecond);
-      const hint = budget !== undefined ? `  [length: ${budgetPhrase(budget, targetLanguage)}]` : '';
+      const hint = budget !== undefined ? `  [length: ${budgetPhrase(budget, targetLanguage, { advisory: opts?.continuousNarration })}]` : '';
       // Who speaks decides xưng hô; the review prompt used to drop it even
       // though the translation prompt carried it.
       const who = s.speakerId ? ` (${s.speakerId})` : '';
@@ -110,17 +112,20 @@ export function buildReviewPrompt(
   return [
     `You are reviewing machine-translated dubbing lines ("${sourceLanguage}" -> "${targetLanguage}").`,
     ...(opts?.insist
-      ? ['IMPORTANT: your previous reply was not valid JSON. Reply with the JSON object only, one entry per segment id.']
+      ? ['IMPORTANT: the previous reply did not contain usable rows for the requested IDs. Reply with the JSON object only, one entry per segment id.']
       : []),
     ...framing,
     ...(context ? [context] : []),
     '- Meaning first: each translation must say what its source says. Fix mistranslations — a negation dropped or reversed, the wrong subject or object, an idiom read literally into the opposite sense.',
     `- ${ASR_SOURCE_NOTE}`,
-    `- Pronouns and terms of address: make them match the speaker relationships (e.g. Vietnamese xưng hô — thầy/cô, anh/chị, em, bạn, con, ta/ngươi — per the context) and keep them consistent across ALL segments.${hasSpeakers ? ' The label in parentheses after a segment id is WHO SPEAKS that line.' : ''}`,
+    `- Pronouns and terms of address: make them match the speaker relationships (e.g. Vietnamese xưng hô — thầy/cô, anh/chị, em, bạn, con, ta/ngươi — per the context) and keep them consistent across ALL segments.${hasSpeakers ? ' ' + VOICE_LABEL_GUIDE : ''}`,
     `- Terminology and names: follow the glossary and keep the same rendering everywhere${vi ? ' — Chinese names in Hán-Việt with Vietnamese letters, never pinyin or Chinese characters' : ''}.`,
-    '- Cohesion with the previous lines (connectives, register, tone) and natural SPOKEN phrasing — these lines are performed by a voice, not read.',
+    `- ${SPOKEN_DUB_STYLE}`,
+    '- Keep the spoken register and connections between neighbouring lines.',
     "- Keep each line's content in THAT line. A sentence split across two segments may read awkwardly, but never move words, names or meaning from one segment into another: each segment is spoken at its own moment.",
-    '- Length: stay within each line\'s range ("about N, at least L, never more than M"). Never make a line that is already within its range meaningfully longer than its draft; a draft SHORTER than L leaves the voice silent before the next line — say it more fully toward N with natural spoken phrasing (classifiers, pronouns, the small spoken words), never with new content.',
+    opts?.continuousNarration
+      ? '- Continuous narration: neighbouring cues share a speaking window. The target length is advisory across the passage, not a per-cue limit. Never add filler or trim meaning to hit it.'
+      : '- Length: stay within each line\'s range ("about N, at least L, never more than M"). Never make a line that is already within its range meaningfully longer than its draft; a draft SHORTER than L leaves the voice silent before the next line — say it more fully toward N with natural spoken phrasing (classifiers, pronouns, the small spoken words), never with new content.',
     '- One spoken form only: no alternatives with "/", no notes or explanations.',
     'When a draft is already correct and natural, return it unchanged. Never merge or split segments.',
     'Respond with ONLY a JSON object of the form {"segments":[{"id":"seg_0001","text":"..."}]} — one entry per input id, no prose, no markdown fences.',
@@ -150,6 +155,8 @@ export interface ReviewInput {
   mode: ReviewMode;
   /** Speaking rate of the dub voice (budget units/s). */
   perSecond?: number;
+  /** A flowing passage is timed across cues, unlike discrete dialogue turns. */
+  continuousNarration?: boolean;
   /** The caller owns the character sheet: never generate one here. */
   skipAnalysis?: boolean;
   /**
@@ -159,8 +166,8 @@ export interface ReviewInput {
    */
   batchSegments?: number;
   /**
-   * Lines reviewed so far, out of all of them, as batches finish. The step
-   * reported nothing of its own: a 16-minute review sat at "refine 0%".
+   * Lines processed as batches finish (including missing replies); actual
+   * review coverage is reported separately via unreviewedIds.
    */
   onProgress?: (done: number, total: number) => void;
   /**
@@ -174,9 +181,11 @@ export interface ReviewInput {
   onBatch?: (batch: ReviewedBatch) => void;
 }
 
-/** One finished review batch: every line's text after it, the changes kept, the proposals refused. */
+/** Rows processed, any missing replies, and proposals accepted or rejected in one finished batch. */
 export interface ReviewedBatch {
   ids: string[];
+  /** Requested IDs for which no nonempty decoded row came back. */
+  unreviewedIds?: string[];
   merged: Record<string, string>;
   proposals: Record<string, string>;
   rejected: ReviewRejection[];
@@ -213,6 +222,8 @@ export interface ReviewOutcome {
   rejected: ReviewRejection[];
   /** Ids of batches whose reply stayed unusable after the retry (drafts kept). */
   failedBatches: string[][];
+  /** Drafts kept because the reply omitted their ID or text (also includes failed batches). */
+  unreviewedIds: string[];
   /** Character sheet generated by this pass (only when none was provided). */
   analysis?: TranslationAnalysis;
   /** What the analysis attempts did (absent when none ran). */
@@ -386,9 +397,9 @@ export function grewTooLong(
  * analysis pass (when no sheet was provided), then scene-aware batches with a
  * rolling window of already-reviewed pairs. Unusable replies (missing, empty,
  * or — across languages — a source echo) keep the current text; a reply with
- * no usable JSON at all is retried once (insisting on JSON) before the batch
- * keeps its drafts. Proposals that fail the line checks, grow past the length
- * ceiling, or move content between adjacent cues keep the draft too.
+ * no usable requested row is retried once before the batch keeps its drafts.
+ * Proposals that fail line checks, exceed a dialogue length ceiling, or move
+ * content between adjacent cues keep the draft too.
  */
 export async function reviewTranslations(
   input: ReviewInput,
@@ -428,6 +439,7 @@ export async function reviewTranslations(
   const proposals = new Map<string, string>();
   const rejected: ReviewRejection[] = [];
   const failedBatches: string[][] = [];
+  const unreviewedIds: string[] = [];
   const system = 'You are a professional subtitle/dubbing translator. Respond with strict JSON only.';
   let previousBatch: PromptSegment[] | undefined;
   let rolling: RollingPair[] = [];
@@ -439,6 +451,7 @@ export async function reviewTranslations(
     if (saved) {
       for (const [id, text] of Object.entries(saved.proposals)) proposals.set(id, text);
       rejected.push(...saved.rejected);
+      unreviewedIds.push(...(saved.unreviewedIds ?? []));
       rolling = collectRollingPairs(batch, new Map(Object.entries(saved.merged)));
       previousBatch = batch;
       reviewed += batch.length;
@@ -458,6 +471,7 @@ export async function reviewTranslations(
           system,
           buildReviewPrompt(source, target, batch, input.draftById, input.mode, context || undefined, {
             ...(input.perSecond !== undefined ? { perSecond: input.perSecond } : {}),
+            continuousNarration: input.continuousNarration,
             insist,
           }),
           signal,
@@ -465,9 +479,10 @@ export async function reviewTranslations(
         ),
       );
     let byId = await ask(false);
-    if (![...byId.keys()].some((id) => ids.includes(id))) {
-      // No usable JSON at all. Before, this silently kept 16 drafts; one retry
-      // insisting on the format recovers most of those batches.
+    const hasReviewRow = () => ids.some((id) => Boolean(byId.get(id)?.trim()));
+    if (!hasReviewRow()) {
+      // No usable requested row (even if the envelope parsed). Retry the batch
+      // once; a merely partial reply keeps its usable rows without a new call.
       if (signal?.aborted) throw new AppErrorException('CANCELLED', 'Review was cancelled.');
       try {
         byId = await ask(true);
@@ -475,12 +490,14 @@ export async function reviewTranslations(
         if (isCancellation(err)) throw err;
         byId = new Map();
       }
-      if (![...byId.keys()].some((id) => ids.includes(id))) {
+      if (!hasReviewRow()) {
         failedBatches.push(ids);
         unusable = true;
       }
     }
 
+    const missing = ids.filter((id) => !byId.get(id)?.trim());
+    unreviewedIds.push(...missing);
     const mergedById = new Map<string, string>();
     const copyWindow = (id: string): PromptSegment[] => {
       const at = indexById.get(id) ?? 0;
@@ -517,7 +534,7 @@ export async function reviewTranslations(
               proposed: reviewed,
               reason: `fails line checks: ${describeFlags(added.length > 0 ? added : newFlags, target, register)}`,
             });
-          } else if (grewTooLong(current, reviewed, target, budget?.max)) {
+          } else if (!input.continuousNarration && grewTooLong(current, reviewed, target, budget?.max)) {
             rejected.push({
               id: seg.id,
               proposed: reviewed,
@@ -537,6 +554,7 @@ export async function reviewTranslations(
     if (!unusable) {
       input.onBatch?.({
         ids,
+        ...(missing.length ? { unreviewedIds: missing } : {}),
         merged: Object.fromEntries(mergedById),
         proposals: Object.fromEntries(ids.filter((id) => proposals.has(id)).map((id) => [id, proposals.get(id)!])),
         rejected: rejected.slice(rejectedBefore),
@@ -601,6 +619,7 @@ export async function reviewTranslations(
     changes,
     rejected,
     failedBatches,
+    unreviewedIds,
     ...(generated ? { analysis: generated } : {}),
     ...(analysisAttempts ? { analysisAttempts } : {}),
   };

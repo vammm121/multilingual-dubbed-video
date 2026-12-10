@@ -90,14 +90,14 @@ export function segmentFitBudget(seg: FitTimed, targetLanguage: string, perSecon
  * "about 9 syllables (âm tiết), at least 8, never more than 10" — the range
  * every prompt quotes. The floor is new (2026-12-07): with a ceiling alone the
  * models wrote short, the voice ended early and left a hole before every
- * next line (speechBudget.ts FIT_FLOOR_RATIO). `ceiling: false` drops the
- * ceiling — continuous narration paces adjacent lines together, so one line
- * may run a little over, but it must not run short.
+ * next line (speechBudget.ts FIT_FLOOR_RATIO). `advisory: true` drops the
+ * limits: continuous narration paces adjacent cues together. Preserve the
+ * target as a pacing hint, not a reason to pad or truncate a source thought.
  */
-export function budgetPhrase(budget: FitBudget, targetLanguage: string, opts: { ceiling?: boolean } = {}): string {
+export function budgetPhrase(budget: FitBudget, targetLanguage: string, opts: { advisory?: boolean } = {}): string {
   const unit = budgetUnitLabel(budget.unit, targetLanguage);
+  if (opts.advisory) return `about ${budget.target} ${unit} (advisory)`;
   const floor = budget.min < budget.target ? `, at least ${budget.min}` : '';
-  if (opts.ceiling === false) return `about ${budget.target} ${unit}${floor}`;
   return budget.max > budget.target
     ? `about ${budget.target} ${unit}${floor}, never more than ${budget.max}`
     : `about ${budget.target} ${unit}${floor}, never more`;
@@ -454,6 +454,81 @@ export const CALIBRATION_LINES: Readonly<Record<string, readonly string[]>> = {
     'Nobody expected that one small decision would end up changing everything.',
     'We have to leave right now, because if we wait any longer we will be too late.',
     'She smiled, set the cup down on the table, and slowly began to tell the story.',
+  ],
+  ko: [
+    '그날 아침에는 옅은 안개가 마을을 덮고 있어서 거리가 평소보다 훨씬 조용했습니다.',
+    '우리는 지금 출발해야 해요. 여기서 조금만 더 기다리면 약속 시간에 늦을 거예요.',
+    '그녀는 미소를 지으며 컵을 탁자 위에 내려놓고 지난 이야기를 천천히 들려주었습니다.',
+  ],
+  ja: [
+    'その朝は村全体が薄い霧に包まれ、通りはいつもよりずっと静かでした。',
+    'そろそろ出発しましょう。ここでもう少し待っていたら、約束の時間に遅れてしまいます。',
+    '彼女はほほえみながらカップをテーブルに置き、ゆっくりと昔の話を始めました。',
+  ],
+  es: [
+    'Aquella mañana el pueblo seguía en silencio, cubierto por una fina capa de niebla.',
+    'Tenemos que salir ahora mismo, porque si esperamos un poco más llegaremos tarde.',
+    'Ella sonrió, dejó la taza sobre la mesa y empezó a contar su historia.',
+  ],
+  fr: [
+    'Ce matin-là, le village était encore silencieux sous une fine couche de brouillard.',
+    'Il faut partir tout de suite, sinon nous allons arriver en retard au rendez-vous.',
+    'Elle a souri, posé sa tasse sur la table et commencé à raconter son histoire.',
+  ],
+  de: [
+    'An diesem Morgen lag das ganze Dorf noch ganz still unter einer dünnen Nebelschicht.',
+    'Wir müssen jetzt los, sonst kommen wir zu spät, wenn wir noch länger warten.',
+    'Sie lächelte, stellte die Tasse auf den Tisch und begann langsam zu erzählen.',
+  ],
+  it: [
+    'Quella mattina il paese era ancora immerso nel silenzio, sotto un velo di nebbia.',
+    'Dobbiamo partire subito, perché se aspettiamo ancora un po’ arriveremo in ritardo.',
+    'Lei sorrise, posò la tazza sul tavolo e cominciò a raccontare la sua storia.',
+  ],
+  pt: [
+    'Naquela manhã, a aldeia ainda estava em silêncio, coberta por uma fina camada de neblina.',
+    'Temos de sair agora, porque se esperarmos mais um pouco vamos chegar atrasados.',
+    'Ela sorriu, pousou a xícara na mesa e começou a contar a sua história.',
+  ],
+  ar: [
+    'في ذلك الصباح كان الضباب يغطي القرية، وكانت الشوارع أهدأ من المعتاد.',
+    'علينا أن نغادر الآن، لأننا إذا انتظرنا أكثر فسنتأخر عن الموعد.',
+    'ابتسمت ووضعت الكوب على الطاولة، ثم بدأت تروي ما حدث بالأمس.',
+  ],
+  hi: [
+    'उस सुबह गाँव पर हल्की धुंध छाई थी और गलियाँ रोज़ से ज़्यादा शांत थीं।',
+    'हमें अभी निकलना होगा, क्योंकि थोड़ी देर और रुके तो समय पर नहीं पहुँच पाएँगे।',
+    'उसने मुस्कराकर कप मेज़ पर रखा और धीरे-धीरे अपनी कहानी सुनाने लगी।',
+  ],
+  id: [
+    'Pagi itu kabut tipis menyelimuti desa, dan jalanan lebih sepi dari biasanya.',
+    'Kita harus berangkat sekarang, karena kalau menunggu lebih lama kita akan terlambat.',
+    'Dia tersenyum, meletakkan cangkir di atas meja, lalu mulai bercerita dengan tenang.',
+  ],
+  nl: [
+    'Die ochtend hing er een dunne mist over het dorp en waren de straten stiller dan anders.',
+    'We moeten nu vertrekken, want als we nog even wachten komen we te laat.',
+    'Ze glimlachte, zette haar kopje op tafel en begon rustig haar verhaal te vertellen.',
+  ],
+  pl: [
+    'Tego ranka nad wioską unosiła się lekka mgła, a na ulicach było ciszej niż zwykle.',
+    'Musimy już wychodzić, bo jeśli zaczekamy jeszcze chwilę, spóźnimy się na spotkanie.',
+    'Uśmiechnęła się, postawiła filiżankę na stole i zaczęła spokojnie opowiadać swoją historię.',
+  ],
+  ru: [
+    'В то утро над деревней стоял лёгкий туман, и на улицах было тише обычного.',
+    'Нам надо выходить сейчас, иначе, если ещё немного подождём, мы опоздаем на встречу.',
+    'Она улыбнулась, поставила чашку на стол и начала неторопливо рассказывать свою историю.',
+  ],
+  tr: [
+    'O sabah köyün üstünde ince bir sis vardı ve sokaklar her zamankinden daha sessizdi.',
+    'Şimdi yola çıkmalıyız, çünkü biraz daha beklersek buluşmaya geç kalacağız.',
+    'Gülümsedi, fincanı masaya bıraktı ve başından geçenleri sakin bir sesle anlatmaya başladı.',
+  ],
+  zh: [
+    '那天早晨，薄雾笼罩着整个村庄，街道比平时安静了许多。',
+    '我们现在就得出发，再等一会儿的话，见面就要迟到了。',
+    '她微微一笑，把杯子放到桌上，慢慢讲起了昨天发生的事。',
   ],
 };
 

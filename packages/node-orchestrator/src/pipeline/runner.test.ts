@@ -28,6 +28,7 @@ import type { PipelineMediaService } from '../media.js';
 import { ProjectStore } from '../workspace/projectStore.js';
 import { EventBusRegistry } from '../events.js';
 import { ProjectLogger } from '../logging.js';
+import { syntheticQcWav } from '../test/syntheticQcWav.js';
 import {
   FakeMediaService,
   FakeSttProvider,
@@ -131,6 +132,55 @@ describe('PipelineRunner end-to-end (mocked)', () => {
     const groups = JSON.parse(await fsp.readFile(paths.synthesisGroupsJson, 'utf8'));
     expect(groups.groups).toHaveLength(1);
     expect(groups.groups[0].segmentIds).toEqual(['seg_0001', 'seg_0002']);
+  });
+
+  it('measures the actual rendered stem before mixing; finished diagnostic stays tied to the built mix', async () => {
+    const { project, deps, media } = await buildProject();
+    const p = store.paths(project.id), build = media.buildTtsTimeline.bind(media), mix = media.duckAndMix.bind(media);
+    let preMixChecked = false;
+    media.buildTtsTimeline = async input => {
+      const result = await build(input);
+      // Post-transform signal: known onset, deliberately shorter than the scheduled subtitle.
+      await fsp.writeFile(input.outputPath, syntheticQcWav(3000, t=>t>=200 && t<600?0.25*Math.sin(2*Math.PI*150*t/1000):0));
+      return result;
+    };
+    media.duckAndMix = async input => {
+      const q = JSON.parse(await fsp.readFile(p.audioQcJson,'utf8'));
+      expect(q).toMatchObject({version:1,status:'measured',finalMix:{status:'awaiting-mix'},coverage:{reportedGroups:1},groups:[{
+        memberIds:['seg_0001','seg_0002'],dub:{active:{startMs:200,endMs:600}},source:{basis:'cue-window-only'},
+      }]});
+      expect(q.stem.bytes).toBe((await fsp.stat(p.ttsFullWav)).size);
+      preMixChecked = true;
+      return mix(input);
+    };
+    await new PipelineRunner(deps).run(project,{signal:new AbortController().signal});
+    expect(preMixChecked).toBe(true); expect((await store.getPipeline(project.id)).status).toBe('completed');
+    const q=JSON.parse(await fsp.readFile(p.audioQcJson,'utf8')), inputs=JSON.parse(await fsp.readFile(p.finalMixInputsJson,'utf8'));
+    expect(q.mixFingerprint).toBe(inputs.fingerprint);expect(q.finishedAt).toBeTruthy();
+  });
+
+  it('overwrites a stale report when measurement fails, without blocking the otherwise valid export',async()=>{
+    const {project,deps}=await buildProject(), p=store.paths(project.id);
+    await fsp.writeFile(p.audioQcJson,JSON.stringify({version:0,status:'measured',oldResult:123}));
+    // FakeMediaService produces a non-WAV placeholder, intentionally unreadable by the meter.
+    await new PipelineRunner(deps).run(project,{signal:new AbortController().signal});
+    const q=JSON.parse(await fsp.readFile(p.audioQcJson,'utf8'));
+    expect(q).toMatchObject({version:1,status:'unavailable'});expect(q.oldResult).toBeUndefined();
+    expect(q.finishedAt).toBeTruthy();expect(q.mixFingerprint).toBe(JSON.parse(await fsp.readFile(p.finalMixInputsJson,'utf8')).fingerprint);
+    expect((await store.getPipeline(project.id)).status).toBe('completed');await expect(fsp.stat(p.outputMp4)).resolves.toBeTruthy();
+  });
+
+  it('does not mark an older Audio QC report current or run the mix after a pause',async()=>{
+    const {project,deps,media}=await buildProject(), p=store.paths(project.id), ctl=new AbortController();
+    await fsp.writeFile(p.audioQcJson,JSON.stringify({status:'measured',oldResult:true}));
+    const build=media.buildTtsTimeline.bind(media);
+    media.buildTtsTimeline=async input=>{const result=await build(input);ctl.abort();return result;};
+    await new PipelineRunner(deps).run(project,{signal:ctl.signal});
+    expect((await store.getPipeline(project.id)).status).toBe('paused');
+    const q=JSON.parse(await fsp.readFile(p.audioQcJson,'utf8'));
+    expect(q).toMatchObject({version:1,status:'pending',finalMix:{status:'not-measured'}});
+    expect(q.oldResult).toBeUndefined();expect(q.finishedAt).toBeUndefined();
+    expect(media.calls.some(c=>c.startsWith('duckAndMix:'))).toBe(false);
   });
 
   it('skips already-completed steps with existing artifacts on a second run', async () => {
@@ -492,6 +542,73 @@ describe('PipelineRunner — auto-fit overflowing translations', () => {
     }).run(project, { signal: new AbortController().signal });
     return { paths, events, prompts, project };
   }
+
+  it('keeps a complete narration beat at native pace through both rewrite and native-rate re-alignment', async () => {
+    const video = await writeDummyVideo(tmp);
+    const project = await store.createProject(createProjectInput(video, {
+      settings: defaultSettings({ autoFitOverflow: true, reviewBeforeSynthesis: true, maxSpeedRatio: 1.6 }),
+    }));
+    const paths = store.paths(project.id);
+    // One close-paced narrator; the first cue alone has a 700 ms real gap.
+    const en = ['Did you read the whole book?', 'The whole title.', 'They do not open before 8.', 'I keep my card.',
+      'The door is blue.', 'A friend waves.', 'The bell rings.', 'We walk home.'];
+    const viText = ['Đọc hết cuốn sách rồi à?', 'Hết… cái tựa.', 'Trước 8 giờ thì người ta vẫn chưa mở cửa.',
+      'Tôi giữ thẻ của mình.', 'Cánh cửa màu xanh.', 'Một người bạn vẫy tay.', 'Chuông reo.', 'Chúng tôi đi bộ về.'];
+    const shorter = 'Chưa mở cửa trước 8 giờ.';
+    const durations = [2200, 1100, 3600, 3000, 2000, 2000, 2000, 2000];
+    const starts = en.map((_, i) => i === 0 ? 0 : 2700 + (i - 1) * 2100);
+    const source = makeSegments(en.map((text, i) => [starts[i]!, starts[i]! + 2000, text]))
+      .map((s) => ({ ...s, speakerId: 'speaker_A' }));
+    const items = (s: string) => Number.parseInt(s.slice(-4), 10) - 1;
+    const translation: TranslationProvider = {
+      id: 'argos', displayName: 'Fixture', isLocal: true,
+      async translateSegments(input) {
+        return { segments: input.segments.map((s) => ({ id: s.id, translatedText: viText[items(s.id)]! })) };
+      },
+    };
+    // The fake worker measures markers in ms, not speech or clips from a real project.
+    let reading = new Map<string, number>();
+    const gauge = new FakeTtsProvider((id) => reading.get(id)!);
+    const tts: TtsProvider = {
+      id: gauge.id, displayName: gauge.displayName, isLocal: true, supportsSpeedControl: true,
+      async synthesizeSegments(input) {
+        reading = new Map(input.segments.map((s) => [s.id,
+          Math.round((s.text === shorter ? 1750 : durations[items(s.id)]!) / (input.speed ?? 1))]));
+        return gauge.synthesizeSegments(input);
+      },
+    };
+    const prompts: string[] = [];
+    const registry = fakeRegistry(new FakeSttProvider(source), translation, tts);
+    registry.registerTranslation(chatEngine([], prompts, (id) => id === 'seg_0003' ? shorter : '') as never);
+    const bus = buses.get(project.id);
+    const runner = new PipelineRunner({
+      store, registry, bus, logger: new ProjectLogger(paths.pipelineLog, bus),
+      media: new FakeMediaService({ mediaInfo: fakeMediaInfo(20_000), clipEdges: { leadMs: 0, tailMs: 0 } }),
+    });
+    await runner.run(project, { signal: new AbortController().signal });
+    expect((await store.getPipeline(project.id)).awaitingReview).toBe(true);
+    const edited = JSON.parse(await fsp.readFile(paths.translatedJson, 'utf8')) as { segments: TranscriptSegment[] };
+    // Keep these eight timing units separate so we can offer each controlled audio duration.
+    edited.segments = edited.segments.map((s, i) => ({ ...s, voiceId: i % 2 ? 'fixture_b' : 'fixture_a', locked: i === 3 }));
+    await fsp.writeFile(paths.translatedJson, JSON.stringify(edited), 'utf8');
+    prompts.length = 0;
+    await runner.run(await store.getProject(project.id), { signal: new AbortController().signal });
+    const final = JSON.parse(await fsp.readFile(paths.translatedJson, 'utf8')) as { segments: TranscriptSegment[] };
+    const aligned = JSON.parse(await fsp.readFile(paths.translatedAlignedJson, 'utf8')) as AlignedSegment[];
+    expect(aligned[0]).toMatchObject({ startMs: 0, generatedDurationMs: 2200, placedDurationMs: 2200, speedRatio: 1 });
+    expect(aligned[1]).toMatchObject({ startMs: 2700, generatedDurationMs: 1100, placedDurationMs: 1100, speedRatio: 1 });
+    expect(aligned[2]).toMatchObject({ startMs: 4800, generatedDurationMs: 1750, placedDurationMs: 1750, speedRatio: 1 });
+    expect(final.segments.map((s) => s.translatedText)).toEqual(viText.map((s, i) => i === 2 ? shorter : s));
+    expect(final.segments[3]!.locked).toBe(true);
+    expect(prompts.some((p) => p.includes('do NOT translate the source again'))).toBe(true);
+    expect(prompts.some((p) => p.includes('too SHORT'))).toBe(false);
+    expect(gauge.inputs.every((call) => (call.speed ?? 1) >= 1)).toBe(true);
+    expect(gauge.inputs.some((call) => (call.speed ?? 1) > 1 && call.segments.some((s) => s.id === 'seg_0004'))).toBe(true);
+    expect(gauge.inputs.flatMap((call) => call.segments).filter((s) => s.id === 'seg_0002')).toHaveLength(1);
+    const report = JSON.parse(await fsp.readFile(path.join(paths.subtitlesDir, 'translation_report.json'), 'utf8'));
+    expect(report.autoFit.changes).toEqual([expect.objectContaining({ id: 'seg_0003' })]);
+    expect(report.autoLengthen).toBeUndefined();
+  });
 
   it('lengthens a line whose voice ends well before its time, then re-voices it once', async () => {
     // 5 syllables -> 1500 ms in a 3000 ms line (50 %): said more fully to 9

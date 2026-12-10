@@ -57,7 +57,7 @@ import {
   type TtsSegment,
   cleanRegisterList,
 } from '@videodubber/shared';
-import { alignSegments, type AlignSettings } from './alignment/align.js';
+import { alignmentSettingsForTranscript, alignSegments } from './alignment/align.js';
 import { formatClock, recordEdit } from './activity/history.js';
 import { copySpeakerLabels, redetectSpeakers, redetectSpeakersInRange, remapSpeakerVoices } from './pipeline/diarization.js';
 import { activity, said, type ActivityText } from './activity/registry.js';
@@ -2874,22 +2874,23 @@ export class LocalJobOrchestrator implements JobOrchestrator {
       // a line the pipeline accepted (it may use the pause before the next
       // line) was reported as a timing conflict the moment it was regenerated.
       const placed = await this.realign(project, paths, merged, clips);
-      return (
-        placed?.find((a) => a.segmentId === segmentId) ??
-        // No alignment artifact yet (e.g. a preview at the review checkpoint,
-        // before TTS ever ran): fit this line in memory and do NOT create a
-        // one-entry aligned file — "an artifact that exists is complete".
-        alignSegments(
-          alignmentInputsForUnits(
-            [units.find((u) => u.id === segmentId)!],
-            new Map(),
-            (id) => paths.ttsSegment(segmentIdToIndex(id) || segment.index + 1),
-            clips,
-          ),
-          this.alignSettings(project),
-          project.mediaInfo?.durationMs,
-        )[0]!
-      );
+      const aligned = placed?.find((a) => a.segmentId === segmentId);
+      if (aligned) return aligned;
+      // Preview before the first fit: never persist a partial alignment file.
+      const previewSettings = alignmentSettingsForTranscript(project.settings, merged);
+      const nextCue = merged[merged.findIndex((s) => s.id === segmentId) + 1];
+      // A single-unit preview cannot see the next voice: supply its boundary for narration.
+      const previewEnd = previewSettings.preserveNarrationPauses ? nextCue?.startMs : undefined;
+      return alignSegments(
+        alignmentInputsForUnits(
+          [units.find((u) => u.id === segmentId)!],
+          new Map(),
+          (id) => paths.ttsSegment(segmentIdToIndex(id) || segment.index + 1),
+          clips,
+        ),
+        previewSettings,
+        previewEnd ?? project.mediaInfo?.durationMs,
+      )[0]!;
     });
     // New text from the editor clears the line's flags (lines-flagged).
     if (opts.text !== undefined) await this.refreshWarnings(projectId);
@@ -3985,14 +3986,6 @@ export class LocalJobOrchestrator implements JobOrchestrator {
     }
   }
 
-  /** The aligner settings a project uses (one place, so every re-fit agrees). */
-  private alignSettings(project: Project): AlignSettings {
-    return {
-      maxSpeedRatio: project.settings.maxSpeedRatio,
-      allowedOverflowMs: project.settings.allowedOverflowMs,
-    };
-  }
-
   /**
    * Re-fit every synthesis unit, gap-aware, from the clip timings of the last
    * fit (overridden by `clips` for units just re-synthesized), and persist.
@@ -4019,7 +4012,7 @@ export class LocalJobOrchestrator implements JobOrchestrator {
       (id) => paths.ttsSegment(segmentIdToIndex(id) || 1),
       clips,
     );
-    const aligned = alignSegments(inputs, this.alignSettings(project), project.mediaInfo?.durationMs);
+    const aligned = alignSegments(inputs, alignmentSettingsForTranscript(project.settings, segments), project.mediaInfo?.durationMs);
     await writeJsonAtomic(paths.translatedAlignedJson, aligned);
     return aligned;
   }

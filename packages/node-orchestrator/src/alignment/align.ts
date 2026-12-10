@@ -32,7 +32,8 @@
  *
  * This module is PURE (no I/O) so it is trivially unit-testable.
  */
-import type { AlignedSegment, AlignmentStatus, ProjectSettings } from '@videodubber/shared';
+import type { AlignedSegment, AlignmentStatus, ProjectSettings, TranscriptSegment } from '@videodubber/shared';
+import { isNarratedTranscript } from '../pipeline/grouping.js';
 
 /** Minimal per-segment input the aligner needs. */
 export interface AlignInputSegment {
@@ -67,7 +68,21 @@ export type AlignSettings = Pick<ProjectSettings, 'maxSpeedRatio' | 'allowedOver
    * {@link DEFAULT_MIN_SPEED_RATIO}). 1 turns slowing off.
    */
   minSpeedRatio?: number;
+  /** A flowing narration may finish a line early: do not fill the remainder with words or slow audio. */
+  preserveNarrationPauses?: boolean;
 };
+
+/** Used by full runs, re-fitting after a rewrite, and the editor's re-voice/preview paths. */
+export function alignmentSettingsForTranscript(
+  settings: Pick<ProjectSettings, 'maxSpeedRatio' | 'allowedOverflowMs'>,
+  segments: readonly TranscriptSegment[],
+): AlignSettings {
+  return {
+    maxSpeedRatio: settings.maxSpeedRatio,
+    allowedOverflowMs: settings.allowedOverflowMs,
+    ...(isNarratedTranscript(segments) ? { preserveNarrationPauses: true } : {}),
+  };
+}
 
 /**
  * The slowest a short clip is played by default: 0.9 (11 % longer).
@@ -182,7 +197,7 @@ function fitSegment(
     const slow = underfillRatio(
       generatedMs,
       endMs - startMs,
-      settings.minSpeedRatio ?? minSpeedRatio(),
+      settings.preserveNarrationPauses ? 1 : (settings.minSpeedRatio ?? minSpeedRatio()),
     );
     if (slow < 1) {
       return {
@@ -291,7 +306,9 @@ export function alignSegments(
         ? roundMs(totalDurationMs) - startMs
         : undefined;
     const slot = hardLimitMs ?? ownWindow;
-    const availableMs = Math.max(ownWindow, slot);
+    // Narration may borrow a real gap but never time that belongs to the next
+    // cue (overlapping ASR cue windows can otherwise look like available time).
+    const availableMs = settings.preserveNarrationPauses ? Math.max(0, slot) : Math.max(ownWindow, slot);
     // `availableMs` ALREADY spans every millisecond up to the next line's start
     // (that is what makes the window gap-aware), so by construction there is no
     // unclaimed time left between this clip and its successor. Spending

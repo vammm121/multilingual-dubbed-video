@@ -246,6 +246,10 @@ describe('the voice of the person in the video', () => {
     expect(pickVoiceFromVideoEngine(engines, 'vi-VN')?.id).toBe('vieneu');
     expect(pickVoiceFromVideoEngine(engines, 'ja-JP')?.id).toBe('kittentts');
     expect(voiceFromVideoAvailability(pickVoiceFromVideoEngine(engines, 'ko-KR'), 'ko-KR')).toBe('ready');
+    const withM5 = [...engines, { id: 'm5tts', cloning: true, available: true, installed: true, languages: ['ko'] }];
+    expect(pickVoiceFromVideoEngine(withM5, 'ko-KR')?.id).toBe('m5tts');
+    expect(pickVoiceFromVideoEngine(withM5, 'ko-KR', 'kittentts')?.id).toBe('kittentts');
+    expect(pickVoiceFromVideoEngine(withM5, 'vi-VN', 'kittentts')?.id).toBe('vieneu');
     // Not installed yet: still the one that speaks the language, so the lock says "install".
     const noKitten = engines.map((e) => (e.id === 'kittentts' ? { ...e, installed: false } : e));
     expect(voiceFromVideoAvailability(pickVoiceFromVideoEngine(noKitten, 'ja-JP'), 'ja-JP')).toBe('install');
